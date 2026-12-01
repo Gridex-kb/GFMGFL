@@ -215,7 +215,7 @@ table.sum tr:last-child td{border-bottom:0}
   <header class="head">
     <div class="eyebrow">Power Conversion · DSP in the loop</div>
     <h1>PCS <mark>DSP</mark> 시뮬레이터</h1>
-    <p class="lead">전력회로는 C로 작성한 스위칭 모델이 돌리고, 오른쪽의 제어 코드는 화면에 보이는 C 소스를 그대로 컴파일해 인터럽트마다 실행합니다. 둘 사이로는 가운데 표의 레지스터 값만 오갑니다.</p>
+    <p class="lead">전기회로는 EMT 알고리즘으로 1 μs마다 계산하고, 오른쪽의 제어 코드는 화면에 보이는 C 소스를 그대로 컴파일해 스위칭 주기마다 한 번 실행합니다. 둘 사이로는 가운데 표의 레지스터 값만 오갑니다.</p>
   </header>
 
   <div id="banner" class="banner" hidden></div>
@@ -232,7 +232,7 @@ table.sum tr:last-child td{border-bottom:0}
       <div class="card-h">
         <div class="eyebrow">Plant</div>
         <h2>전력회로</h2>
-        <p class="small">DC 전원, 2레벨 3상 브리지, LC 필터, 차단기, 계통. 파란 표시는 센서 위치입니다.</p>
+        <p class="small">DC 전원, 2레벨 3상 브리지, LC 필터, 차단기, 계통. EMT 알고리즘으로 1 μs마다 계산합니다. 파란 표시는 센서 위치입니다.</p>
       </div>
       <div class="box"><div id="schematic"></div></div>
       <div id="hint" class="hint"></div>
@@ -274,7 +274,7 @@ table.sum tr:last-child td{border-bottom:0}
       <div class="card-h">
         <div class="eyebrow">DSP code</div>
         <h2>제어 코드</h2>
-        <p class="small">탭을 바꾸면 그 제어기로 다시 실행합니다. <code class="mono">epwm1_isr()</code>이 ADC 샘플마다 한 번 불립니다.</p>
+        <p class="small">탭을 바꾸면 그 제어기로 다시 실행합니다. <code class="mono">epwm1_isr()</code>이 스위칭 주기마다(ADC 샘플마다) 한 번 불립니다.</p>
       </div>
       <div class="tabs" role="tablist" aria-label="제어기" id="tabs"></div>
       <div class="files" role="tablist" aria-label="파일" id="files"></div>
@@ -321,7 +321,7 @@ table.sum tr:last-child td{border-bottom:0}
   </section>
 
   <footer class="foot">
-    <p>전력회로는 이상 스위치의 2레벨 브리지를 캐리어 반 주기당 32구간으로 나눠 적분합니다. 평형 3상 3선식이고, Δ 커패시터는 Y 등가로 계산합니다. DC 링크는 이상 전압원입니다.</p>
+    <p>전기회로는 EMT 알고리즘(사다리꼴 적분 동반 모델과 절점 해석)으로 1 μs마다 계산합니다. 스위칭이 한 스텝 안에서 일어나면 그 스텝에서 켜져 있던 시간 비율만큼 전압을 인가합니다. 평형 3상 3선식이고, Δ 커패시터는 Y 등가로 계산합니다. 스위치와 DC 링크는 이상적입니다.</p>
     <p>제어 게인과 계통 조건은 구조를 보이기 위한 값이며 검증된 제품 설계가 아닙니다. 하드웨어 트립, 단독운전 검출, 병입 동기 시퀀스, 고장 중 GFM 위상 관리는 넣지 않았습니다.</p>
     <p>사용자 탭은 페이지에 들어 있는 소형 C 컴파일러를 씁니다. 함수 포인터, 구조체 값 전달, union, 비트필드, goto는 지원하지 않습니다.</p>
   </footer>

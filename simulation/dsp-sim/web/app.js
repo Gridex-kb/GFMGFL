@@ -23,7 +23,7 @@
     { title: '정격', f: [['S_RATED', '용량', 'kW', 1e3, 50, 5000, 10, 0], ['V_LL', '선간전압', 'V', 1, 200, 1000, 10, 0], ['F_NOM', '주파수', 'Hz', 1, 50, 60, 10, 0]] },
     { title: 'DC 전원', f: [['VDC', 'DC 링크 전압', 'V', 1, 400, 1500, 10, 0]] },
     { title: '인버터', f: [['F_SW', '스위칭 주파수', 'kHz', 1e3, 2, 20, 0.5, 1, 'range'],
-      ['DOUBLE_UPDATE', '샘플·갱신', '', 1, 0, 1, 1, 0, 'seg', [[0, '주기당 1회'], [1, '주기당 2회']]],
+      ['DOUBLE_UPDATE', '제어 실행', '', 1, 0, 1, 1, 0, 'seg', [[0, '스위칭 주기마다'], [1, '반 주기마다']]],
       ['DEADTIME', '데드타임', 'μs', 1e-6, 0, 5, 0.5, 1], ['I_MAX_PU', '전류 지령 상한', 'pu', 1, 1, 2, 0.05, 2]] },
     { title: 'LC 필터', f: [['L', '인덕터 L', 'μH', 1e-6, 20, 2000, 10, 0], ['RL', '인덕터 저항', 'mΩ', 1e-3, 0, 50, 0.5, 1], ['C_DELTA', '커패시터 (Δ 한 분기)', 'μF', 1e-6, 5, 500, 5, 0]] },
     { title: '계통 전원', f: [['SCR', '단락비 SCR', '', 1, 1.5, 30, 0.5, 1], ['XR', 'X/R', '', 1, 1, 30, 1, 0], ['VG_PU', '전압', 'pu', 1, 0.8, 1.1, 0.01, 2], ['F_GRID', '주파수', 'Hz', 1, 45, 65, 0.1, 1]] }
@@ -154,7 +154,8 @@
       state.view = [clamp(state.view[0], 0, tEnd - 1e-4), clamp(state.view[1], 1e-4, tEnd)];
       if (state.cursor == null || state.cursor > tEnd) state.cursor = Math.min(tEnd, state.p.T_EV + 0.2);
       var parts = list.map(function (c) { var e = state.res[c]; return CTRL[c].name + (e.r ? ' ISR ' + fmt(e.r.n) + '회' : ' 오류'); });
-      $('status').textContent = '계산 완료 · ' + parts.join(' · ') + ' · ' + Math.round(performance.now() - t0) + ' ms';
+      var steps = prim && prim.r ? ' · 회로 ' + fmt(Math.round(prim.r.tStop / prim.r.meta.emtDt)) + '스텝(1 μs)' : '';
+      $('status').textContent = '계산 완료' + steps + ' · ' + parts.join(' · ') + ' · ' + Math.round(performance.now() - t0) + ' ms';
       renderResults();
       if (prim && prim.error && state.tab === 'user') showUserLog(prim.error);
       else if (state.tab === 'user' && prim && prim.r) showUserLog(null, prim.r);
@@ -274,9 +275,11 @@
     if (!d) { $('hint').textContent = ''; return; }
     var fctrl = state.p.F_SW * (state.p.DOUBLE_UPDATE ? 2 : 1), crit = fctrl / 6, ok = d.fres <= crit * 1.02;
     $('hint').className = 'hint' + (ok ? '' : ' warn');
-    $('hint').innerHTML = '정격 전류 피크 <b class="mono">' + fmt(d.Ipk) + ' A</b> · 계통 Lg <b class="mono">' + fmt(d.Lg * 1e6) + ' μH</b><br>LC 공진 <b class="mono">' + fmt(d.fres / 1e3, 2) +
+    var Ts = 1 / fctrl;
+    $('hint').innerHTML = '회로 연산 <b class="mono">1 μs</b> (EMT) · 제어 <b class="mono">' + (+(Ts * 1e6).toFixed(2)) + ' μs</b>마다, 회로 ' + (+(Ts * 1e6).toFixed(1)) + '스텝에 ISR 1회<br>' +
+      '정격 전류 피크 <b class="mono">' + fmt(d.Ipk) + ' A</b> · 계통 Lg <b class="mono">' + fmt(d.Lg * 1e6) + ' μH</b><br>LC 공진 <b class="mono">' + fmt(d.fres / 1e3, 2) +
       ' kHz</b> ' + (ok ? '≤' : '>') + ' 제어 주파수/6 <b class="mono">' + fmt(crit / 1e3, 2) + ' kHz</b>' +
-      (ok ? '' : '<br>공진이 이 값보다 높으면 i₁ 전류 루프가 공진을 감쇠하지 못합니다. 스위칭 주파수를 올리거나, 주기당 2회 갱신을 쓰거나, L·C를 키워 보세요.');
+      (ok ? '' : '<br>공진이 이 값보다 높으면 i₁ 전류 루프가 공진을 감쇠하지 못합니다. 스위칭 주파수를 올리거나, 제어를 반 주기마다 실행하거나, L·C를 키워 보세요.');
   }
 
   /* ════════ 가운데: 인터페이스 ════════ */
@@ -324,13 +327,13 @@
     $('pwm-cap').textContent = '섀도에 쓴 값, 다음 샘플 시점부터 적용';
     h = '<thead><tr><th>레지스터 · 뜻</th><th>값</th><th>환산</th></tr></thead><tbody>';
     h += '<tr><td class="r">EPwm1Regs.TBPRD<span class="sig">캐리어 주기</span></td><td class="n">' + m.tbprd + '</td><td class="n">f_sw ' + fmt(m.fsw / 1e3, 2) + ' kHz</td></tr>';
-    h += '<tr><td class="r">EPwm1Regs.ETSEL<span class="sig">샘플 시점: ' + (dbl ? '캐리어 골과 정점' : '캐리어 골') + '</span></td><td class="n">' + m.etsel + '</td><td class="n">Ts ' + fmt(m.Tctrl * 1e6, 1) + ' μs</td></tr>';
+    h += '<tr><td class="r">EPwm1Regs.ETSEL<span class="sig">샘플·ISR 시점: ' + (dbl ? '캐리어 골과 정점' : '캐리어 골') + '</span></td><td class="n">' + m.etsel + '</td><td class="n">Ts ' + fmt(m.Tctrl * 1e6, 1) + ' μs</td></tr>';
     ['a', 'b', 'c'].forEach(function (ph, i) {
       var v = r.cmp[n * 3 + i];
       h += '<tr><td class="r">EPwm' + (i + 1) + 'Regs.CMPA<span class="sig">' + ph + '상 비교값</span></td><td class="n">' + v + '</td><td class="n">듀티 ' + fmt(v / m.tbprd * 100, 1) + ' %</td></tr>';
     });
     $('io-pwm').innerHTML = h + '</tbody>';
-    $('tim-cap').textContent = dbl ? '주기당 2회 갱신' : '주기당 1회 갱신';
+    $('tim-cap').textContent = (dbl ? '반 주기마다 실행' : '스위칭 주기마다 실행') + ' · 회로는 그 사이 ' + (+(m.Tctrl / m.emtDt).toFixed(1)) + '스텝';
     $('timing').innerHTML = timing(dbl, m.Tctrl);
     h = '';
     MON.forEach(function (d, i) {
@@ -397,7 +400,7 @@
   }
   function renderCodeFoot() {
     var main = CTRL[state.tab].file, file = state.file || main, src = (state.tab === 'user' && file === main) ? $('editor').value : FILES[file];
-    var e = state.res[state.tab], notes = { 'ctrl_lib.h': '두 제어기가 함께 쓰는 PI와 보조 함수', 'dsp.h': '레지스터와 인터페이스 정의', 'dsp_rt.c': '레지스터 실체. 모든 제어기에 함께 컴파일됩니다', 'plant.c': '전력회로·PWM·ADC 모델. 미리 컴파일해 둔 WebAssembly로 실행됩니다' };
+    var e = state.res[state.tab], notes = { 'ctrl_lib.h': '두 제어기가 함께 쓰는 PI와 보조 함수', 'dsp.h': '레지스터와 인터페이스 정의', 'dsp_rt.c': '레지스터 실체. 모든 제어기에 함께 컴파일됩니다', 'plant.c': '전기회로(EMT, 1 μs)·PWM·ADC 모델. 미리 컴파일해 둔 WebAssembly로 실행됩니다' };
     var foot = file + ' · ' + src.split('\n').length + '줄';
     if (file === main) {
       foot += state.tab === 'user' ? ' · 고친 뒤 “컴파일 · 실행”을 누르면 반영됩니다' : ' · 읽기 전용. 고쳐 보려면 사용자 탭에서 “' + CTRL[state.tab].name + ' 코드 가져오기”';

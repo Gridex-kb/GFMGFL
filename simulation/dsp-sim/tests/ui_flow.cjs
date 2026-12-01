@@ -22,10 +22,12 @@ let bad = 0; const check = (name, ok, info) => { console.log((ok ? 'ok   ' : 'FA
   // 스위칭 주파수와 갱신 방식
   await p.fill('#p-f_sw', '5'); await p.dispatchEvent('#p-f_sw', 'change'); await done();
   check('f_sw 5 kHz → TBPRD 10000', (await p.textContent('#io-pwm')).includes('10000'), (await p.textContent('#hint')).slice(0, 60));
-  await p.click('.seg[data-k="DOUBLE_UPDATE"] button[data-v="0"]'); await done(); s = await sum();
-  check('5 kHz · 주기당 1회 → 불안정 표시와 경고', /불안정|발산|포화/.test(s[0][1]) && (await p.getAttribute('#hint', 'class')).includes('warn'), s[0][1]);
+  s = await sum();
+  check('5 kHz · 스위칭 주기마다 제어 → 불안정 표시와 경고', /불안정|발산|포화/.test(s[0][1]) && (await p.getAttribute('#hint', 'class')).includes('warn'), s[0][1]);
+  await p.click('.seg[data-k="DOUBLE_UPDATE"] button[data-v="1"]'); await done(); s = await sum();
+  check('5 kHz · 반 주기마다 제어 → 안정', s[0][1] === '안정' && s[0][2] === '안정', s[0].join(' | '));
   await p.click('#reset'); await done(); s = await sum();
-  check('기본값으로 복귀', s[0][1] === '안정');
+  check('기본값으로 복귀: 16 kHz, 회로 1 μs', s[0][1] === '안정' && (await p.textContent('#io-pwm')).includes('3125') && (await p.textContent('#status')).includes('1,000,000스텝'), await p.textContent('#status'));
 
   // 코드 탭, 단계 이동
   await p.click('#tab-gfm'); await done();
