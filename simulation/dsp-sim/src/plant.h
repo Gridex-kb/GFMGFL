@@ -30,7 +30,7 @@ enum {
     PP_SAG_S,           /* 전압 강하 지속 시간 [s] */
     PP_DEADTIME,        /* 데드타임 [s] */
     PP_F_SW,            /* 스위칭 주파수 지령 [Hz] (Sys.f_sw 로 전달) */
-    PP_DOUBLE_UPDATE,   /* 0: 주기당 1회, 1: 2회 */
+    PP_DOUBLE_UPDATE,   /* 0: 스위칭 주기마다 1회, 1: 2회 */
     PP_I_MAX_PU,        /* 전류 지령 상한 [pu] */
     PP_COUNT
 };
@@ -54,7 +54,8 @@ enum {
     PG_F_RES,           /* 계통 연결 시 LC 공진 주파수 [Hz] */
     PG_FG,              /* 현재 계통 주파수 [Hz] */
     PG_C_EQ,            /* Y 등가 커패시턴스 [F] */
-    PG_ZB               /* 기준 임피던스 [Ω] */
+    PG_ZB,              /* 기준 임피던스 [Ω] */
+    PG_EMT_DT           /* 전기회로 연산 주기 [s] */
 };
 
 /* 고속 로그 채널 (모두 αβ, 진폭 불변) */

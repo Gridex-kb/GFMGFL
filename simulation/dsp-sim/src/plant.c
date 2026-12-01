@@ -4,16 +4,22 @@
  *   DSP → 플랜트 : TBPRD, ETSEL, CMPA/B/C (섀도)
  *   플랜트 → DSP : ADCRESULT0…8 (12비트 카운트)
  *
- * 시간 진행
- *   캐리어는 0 → TBPRD → 0 으로 오르내린다. 반 주기를 NH 구간으로 나누고,
- *   구간마다 각 레그가 켜져 있던 시간 비율을 구해 그 평균 전압을 인가한다
- *   (전압·시간 곱이 정확히 보존된다). 구간 사이의 회로 응답은 선형이므로
- *   행렬 지수로 구한 이산화 행렬을 써서 오차 없이 넘어간다.
+ * 두 개의 시계
+ *   전기회로 : EMT 알고리즘, 고정 간격 1 μs (EMT_DT_S)
+ *   제어     : 캐리어에 맞춰 스위칭 주기마다 한 번 (ETSEL 로 정점까지 쓰면 두 번)
+ *
+ * EMT 알고리즘 (Dommel)
+ *   L 과 C 를 사다리꼴 적분으로 "컨덕턴스 + 히스토리 전류원"(동반 모델)으로 바꾸고,
+ *   매 스텝 절점 방정식 G·v = i 를 풀어 버스 전압을 구한 뒤 가지 전류와 히스토리를 갱신한다.
+ *   평형 3상 3선식이므로 αβ 두 축이 서로 독립인 같은 회로가 되고, 절점은 축마다 출력 버스 하나다.
+ *
+ * PWM
+ *   캐리어는 0 → TBPRD → 0 으로 오르내린다. 한 스텝(1 μs) 안에서 스위칭이 일어나면
+ *   그 스텝에서 레그가 켜져 있던 시간 비율만큼 전압을 인가한다 (스위칭 시점 보간).
  *
  * 샘플과 갱신
- *   캐리어 골(더블 업데이트면 정점에서도)에서 ADC를 샘플하고 ISR을 부른다.
- *   ISR이 쓴 비교값은 섀도에 머물다가 다음 샘플 시점에 반영된다.
- *   따라서 측정부터 전압 인가 중심까지 1.5 제어주기가 걸린다.
+ *   캐리어 골에서 ADC 를 샘플하고 ISR 을 부른다. ISR 이 쓴 비교값은 섀도에 머물다가
+ *   다음 샘플 시점에 반영된다. 따라서 측정부터 전압 인가 중심까지 1.5 제어주기가 걸린다.
  */
 #include "plant.h"
 
@@ -21,24 +27,23 @@
 double sin(double);
 double cos(double);
 #define SQRT(x)   __builtin_sqrt(x)
-#define FABS(x)   __builtin_fabs(x)
-#define FLOOR(x)  __builtin_floor(x)
 #define CEIL(x)   __builtin_ceil(x)
+#define FLOOR(x)  __builtin_floor(x)
 #define API(name) __attribute__((export_name(#name)))
 #else
 #include <math.h>
 #define SQRT(x)   sqrt(x)
-#define FABS(x)   fabs(x)
-#define FLOOR(x)  floor(x)
 #define CEIL(x)   ceil(x)
+#define FLOOR(x)  floor(x)
 #define API(name)
 #endif
 
-#define PI_D     3.14159265358979323846
-#define SQRT3_D  1.73205080756887729353
-#define TBCLK    100.0e6        /* dsp.h 의 TBCLK_HZ 와 같아야 한다 */
-#define NH       32             /* 캐리어 반 주기를 나누는 구간 수 */
-#define ET_ZEROPRD 3
+#define PI_D        3.14159265358979323846
+#define SQRT3_D     1.73205080756887729353
+#define TBCLK       100.0e6         /* dsp.h 의 TBCLK_HZ 와 같아야 한다 */
+#define EMT_DT_S    1.0e-6          /* 전기회로 연산 주기 */
+#define STEP_TICKS  100.0           /* 1 μs = TBCLK 100틱 */
+#define ET_ZEROPRD  3
 
 /* ───────── 설정값 ───────── */
 static double par[PP_COUNT];
@@ -46,113 +51,64 @@ static double par[PP_COUNT];
 /* ───────── 파생값 ───────── */
 static struct {
     double E0, Ipk, Zb, w0;
-    double Ceq, Lg, Rg, G;          /* G: 국부 부하 컨덕턴스 [S/상] */
+    double Ceq, Lg, Rg, Gload;      /* Gload: 국부 부하 컨덕턴스 [S/상] */
     double Vg0, wg0;
     double Ifs, Vfs, Vdcfs;
-    double Tsw, h, Tctrl;
+    double Th;                      /* 캐리어 반 주기 [틱] = TBPRD */
+    double Tctrl;
     int    dbl, log_dec;
-    double Ad3[3][3], Bd3[3][2];    /* 차단기 투입 */
-    double Ad2[2][2], Bd2[2];       /* 차단기 개방 */
+    /* 동반 모델 상수 */
+    double G1, K1;                  /* 인버터 측 R–L 가지: G1 = 1/(RL + 2L/Δt), K1 = G1·(2L/Δt − RL) */
+    double Gc;                      /* 커패시터: Gc = 2C/Δt */
+    double Gg, Kg;                  /* 계통 R–L 가지 */
 } D;
 
 /* ───────── 상태 ───────── */
+typedef struct {
+    double i1, v, ig, ic;           /* 인덕터 전류, 버스 전압, 계통 전류, 커패시터 전류 */
+    double e, vg;                   /* 직전 시점의 인버터 전압, 계통 전원 전압 */
+} Axis;
+
 static struct {
-    double xa[3], xb[3];            /* [i1, vC, ig] 의 α, β */
+    Axis   a, b;                    /* α축, β축 */
     double thg, Vg, wg;
-    double t;
-    long   nsub;
+    double t;                       /* [s] */
+    double tick;                    /* 현재 시각 [틱] */
+    double half_start;              /* 지금 캐리어 반 주기가 시작한 시각 [틱] */
+    long   nstep;
     int    brk, ev_done, down;
-    double duty[3];                 /* 지금 적용 중인 듀티 */
+    double duty[3];                 /* 비교값으로 정해진 듀티 */
+    double eff[3];                  /* 데드타임까지 반영한, 지금 반 주기의 유효 듀티 */
     int    nlog;
 } S;
 
 static struct PLANT_IO io;
 static float logbuf[LOG_CH][LOG_MAX];
 
-/* ───────── 행렬 지수 ───────── */
-#define NM 5
-static void mat_exp(int n, double M[NM][NM], double E[NM][NM])
+/* ───────── EMT: 한 축, 한 스텝 ─────────
+ *   인버터 측 가지  L di1/dt + RL·i1 = e − v      →  i1 = G1·(e − v) + h1
+ *   커패시터        C dv/dt = ic                  →  ic = Gc·v − hc
+ *   계통 측 가지    Lg dig/dt + Rg·ig = v − vg    →  ig = Gg·(v − vg) + hg
+ *   절점(출력 버스) i1 − ic − Gload·v − ig = 0                                  */
+static void emt_axis(Axis *x, double e, double vg)
 {
-    double A[NM][NM], T[NM][NM], U[NM][NM];
-    double nrm = 0.0;
-    int i, j, k, m, s = 0;
-    for (i = 0; i < n; i++) {
-        double r = 0.0;
-        for (j = 0; j < n; j++) r += FABS(M[i][j]);
-        if (r > nrm) nrm = r;
-    }
-    while (nrm > 0.25) { nrm *= 0.5; s++; }
-    for (i = 0; i < n; i++)
-        for (j = 0; j < n; j++) {
-            double sc = 1.0;
-            for (k = 0; k < s; k++) sc *= 0.5;
-            A[i][j] = M[i][j] * sc;
-            E[i][j] = T[i][j] = (i == j) ? 1.0 : 0.0;
-        }
-    for (m = 1; m <= 14; m++) {
-        for (i = 0; i < n; i++)
-            for (j = 0; j < n; j++) {
-                double a = 0.0;
-                for (k = 0; k < n; k++) a += T[i][k] * A[k][j];
-                U[i][j] = a / m;
-            }
-        for (i = 0; i < n; i++)
-            for (j = 0; j < n; j++) { T[i][j] = U[i][j]; E[i][j] += U[i][j]; }
-    }
-    for (m = 0; m < s; m++) {
-        for (i = 0; i < n; i++)
-            for (j = 0; j < n; j++) {
-                double a = 0.0;
-                for (k = 0; k < n; k++) a += E[i][k] * E[k][j];
-                U[i][j] = a;
-            }
-        for (i = 0; i < n; i++)
-            for (j = 0; j < n; j++) E[i][j] = U[i][j];
-    }
-}
+    /* 1) 히스토리 전류원: 직전 시점의 전압·전류로 만든다 */
+    double h1 = D.G1 * (x->e - x->v) + D.K1 * x->i1;
+    double hc = D.Gc * x->v + x->ic;
+    double hg = S.brk ? D.Gg * (x->v - x->vg) + D.Kg * x->ig : 0.0;
 
-/* 한 구간(h)의 이산화 행렬. 상태 x = [i1, vC, ig], 입력 u = [v_inv, v_grid]
- *   L  di1/dt = v_inv − RL·i1 − vC
- *   C  dvC/dt = i1 − ig − G·vC
- *   Lg dig/dt = vC − Rg·ig − v_grid          (차단기 투입 시)                */
-static void build_matrices(void)
-{
-    double M[NM][NM], E[NM][NM];
-    double L = par[PP_L], RL = par[PP_RL], C = D.Ceq, h = D.h;
-    int i, j;
+    /* 2) 절점 방정식 G·v = i 를 푼다 (절점이 하나라 나눗셈 한 번) */
+    double G = D.G1 + D.Gc + D.Gload + (S.brk ? D.Gg : 0.0);
+    double i = D.G1 * e + h1 + hc + (S.brk ? D.Gg * vg - hg : 0.0);
+    double v = i / G;
 
-    for (i = 0; i < NM; i++) for (j = 0; j < NM; j++) M[i][j] = 0.0;
-    M[0][0] = -RL / L * h;  M[0][1] = -1.0 / L * h;                          M[0][3] = 1.0 / L * h;
-    M[1][0] = 1.0 / C * h;  M[1][1] = -D.G / C * h;  M[1][2] = -1.0 / C * h;
-    M[2][1] = 1.0 / D.Lg * h;  M[2][2] = -D.Rg / D.Lg * h;                   M[2][4] = -1.0 / D.Lg * h;
-    mat_exp(5, M, E);
-    for (i = 0; i < 3; i++) {
-        for (j = 0; j < 3; j++) D.Ad3[i][j] = E[i][j];
-        D.Bd3[i][0] = E[i][3];  D.Bd3[i][1] = E[i][4];
-    }
-
-    for (i = 0; i < NM; i++) for (j = 0; j < NM; j++) M[i][j] = 0.0;
-    M[0][0] = -RL / L * h;  M[0][1] = -1.0 / L * h;  M[0][2] = 1.0 / L * h;
-    M[1][0] = 1.0 / C * h;  M[1][1] = -D.G / C * h;
-    mat_exp(3, M, E);
-    for (i = 0; i < 2; i++) {
-        for (j = 0; j < 2; j++) D.Ad2[i][j] = E[i][j];
-        D.Bd2[i] = E[i][2];
-    }
-}
-
-static void step_axis(double *x, double v, double vg)
-{
-    if (S.brk) {
-        double a = D.Ad3[0][0] * x[0] + D.Ad3[0][1] * x[1] + D.Ad3[0][2] * x[2] + D.Bd3[0][0] * v + D.Bd3[0][1] * vg;
-        double b = D.Ad3[1][0] * x[0] + D.Ad3[1][1] * x[1] + D.Ad3[1][2] * x[2] + D.Bd3[1][0] * v + D.Bd3[1][1] * vg;
-        double c = D.Ad3[2][0] * x[0] + D.Ad3[2][1] * x[1] + D.Ad3[2][2] * x[2] + D.Bd3[2][0] * v + D.Bd3[2][1] * vg;
-        x[0] = a;  x[1] = b;  x[2] = c;
-    } else {
-        double a = D.Ad2[0][0] * x[0] + D.Ad2[0][1] * x[1] + D.Bd2[0] * v;
-        double b = D.Ad2[1][0] * x[0] + D.Ad2[1][1] * x[1] + D.Bd2[1] * v;
-        x[0] = a;  x[1] = b;  x[2] = 0.0;
-    }
+    /* 3) 가지 전류를 구하고, 다음 스텝을 위해 현재 값을 남긴다 */
+    x->i1 = D.G1 * (e - v) + h1;
+    x->ic = D.Gc * v - hc;
+    x->ig = S.brk ? D.Gg * (v - vg) + hg : 0.0;
+    x->v  = v;
+    x->e  = e;
+    x->vg = vg;
 }
 
 /* ───────── 시험 조건: 계통 전원과 차단기 ───────── */
@@ -172,16 +128,15 @@ static void bench_update(void)
     } else if (sc == SC_SAG) {
         if (S.t < tev + par[PP_SAG_S]) S.Vg = par[PP_SAG_PU] * D.Vg0;
     } else if (sc == SC_ISLAND) {
-        if (S.brk) { S.brk = 0;  S.xa[2] = 0.0;  S.xb[2] = 0.0; }
+        if (S.brk) { S.brk = 0;  S.a.ig = 0.0;  S.b.ig = 0.0; }
     }
 }
 
 static double cmd_p(void)
 {
-    double S_r = par[PP_S_RATED];
     double p = par[PP_P0_PU] * (S.t < 0.1 ? S.t / 0.1 : 1.0);
     if ((int)par[PP_SCENARIO] == SC_PSTEP && S.t >= par[PP_T_EV]) p = par[PP_P1_PU];
-    return p * S_r;
+    return p * par[PP_S_RATED];
 }
 
 static double cmd_q(void)
@@ -207,91 +162,129 @@ static uint16_t adc_unipolar(double x, double fs)
     return (uint16_t)c;
 }
 
-static void output_current(double *i2a, double *i2b)
+/* 샘플 시각의 회로 상태(αβ)를 센서가 보는 양으로 바꿔 ADC 결과 레지스터에 넣는다 */
+static void adc_sample(const Axis *a, const Axis *b, double vgal, double vgbe)
 {
-    *i2a = D.G * S.xa[1] + (S.brk ? S.xa[2] : 0.0);
-    *i2b = D.G * S.xb[1] + (S.brk ? S.xb[2] : 0.0);
-}
+    double i2al = D.Gload * a->v + (S.brk ? a->ig : 0.0);
+    double i2be = D.Gload * b->v + (S.brk ? b->ig : 0.0);
+    if (S.brk) { vgal = a->v;  vgbe = b->v; }                       /* 투입 중에는 차단기 양쪽 전압이 같다 */
 
-static void adc_sample(void)
-{
-    double i2al, i2be, vgal, vgbe;
-    output_current(&i2al, &i2be);
-    if (S.brk) { vgal = S.xa[1];  vgbe = S.xb[1]; }                 /* 투입 중에는 버스 전압과 같다 */
-    else       { vgal = S.Vg * cos(S.thg);  vgbe = S.Vg * sin(S.thg); }
-
-    /* αβ → 센서가 보는 양: 전류는 a·b상, 전압은 선간 ab·bc */
-    io.adc[0] = adc_bipolar(S.xa[0], D.Ifs);
-    io.adc[1] = adc_bipolar(-0.5 * S.xa[0] + 0.5 * SQRT3_D * S.xb[0], D.Ifs);
+    /* 전류는 a·b상, 전압은 선간 ab·bc */
+    io.adc[0] = adc_bipolar(a->i1, D.Ifs);
+    io.adc[1] = adc_bipolar(-0.5 * a->i1 + 0.5 * SQRT3_D * b->i1, D.Ifs);
     io.adc[2] = adc_bipolar(i2al, D.Ifs);
     io.adc[3] = adc_bipolar(-0.5 * i2al + 0.5 * SQRT3_D * i2be, D.Ifs);
-    io.adc[4] = adc_bipolar(1.5 * S.xa[1] - 0.5 * SQRT3_D * S.xb[1], D.Vfs);
-    io.adc[5] = adc_bipolar(SQRT3_D * S.xb[1], D.Vfs);
+    io.adc[4] = adc_bipolar(1.5 * a->v - 0.5 * SQRT3_D * b->v, D.Vfs);
+    io.adc[5] = adc_bipolar(SQRT3_D * b->v, D.Vfs);
     io.adc[6] = adc_bipolar(1.5 * vgal - 0.5 * SQRT3_D * vgbe, D.Vfs);
     io.adc[7] = adc_bipolar(SQRT3_D * vgbe, D.Vfs);
     io.adc[8] = adc_unipolar(par[PP_VDC], D.Vdcfs);
 }
 
-/* ───────── PWM + 회로: 캐리어 반 주기 ───────── */
-static void run_half(void)
-{
-    double Vdc = par[PP_VDC];
-    double dt_frac = par[PP_DEADTIME] / (0.5 * D.Tsw);     /* 데드타임 / 반 주기 */
-    double d[3], ph[3];
-    int j, x;
+/* ───────── PWM ───────── */
 
-    /* 데드타임: 두 스위치가 모두 꺼진 동안은 전류 방향이 극 전압을 정한다.
-     * 상승 구간(상단 스위치가 꺼지는 에지): 전류가 레그로 들어오면 상단 다이오드가 도통해 켜진 시간이 늘어난다.
-     * 하강 구간(상단 스위치가 켜지는 에지): 전류가 레그에서 나가면 하단 다이오드가 도통해 켜진 시간이 줄어든다. */
-    ph[0] = S.xa[0];
-    ph[1] = -0.5 * S.xa[0] + 0.5 * SQRT3_D * S.xb[0];
+/* 데드타임: 두 스위치가 모두 꺼진 동안은 전류 방향이 극 전압을 정한다.
+ * 상승 구간(상단 스위치가 꺼지는 에지): 전류가 레그로 들어오면 상단 다이오드가 도통해 켜진 시간이 늘어난다.
+ * 하강 구간(상단 스위치가 켜지는 에지): 전류가 레그에서 나가면 하단 다이오드가 도통해 켜진 시간이 줄어든다. */
+static void effective_duty(void)
+{
+    double dt_frac = par[PP_DEADTIME] * TBCLK / D.Th;
+    double ph[3];
+    int x;
+    ph[0] = S.a.i1;
+    ph[1] = -0.5 * S.a.i1 + 0.5 * SQRT3_D * S.b.i1;
     ph[2] = -ph[0] - ph[1];
     for (x = 0; x < 3; x++) {
-        d[x] = S.duty[x];
-        if (dt_frac > 0.0 && d[x] > 0.0 && d[x] < 1.0) {
-            if (!S.down && ph[x] < 0.0) d[x] += dt_frac;
-            if ( S.down && ph[x] > 0.0) d[x] -= dt_frac;
-            if (d[x] < 0.0) d[x] = 0.0;
-            if (d[x] > 1.0) d[x] = 1.0;
+        double d = S.duty[x];
+        if (dt_frac > 0.0 && d > 0.0 && d < 1.0) {
+            if (!S.down && ph[x] < 0.0) d += dt_frac;
+            if ( S.down && ph[x] > 0.0) d -= dt_frac;
+            if (d < 0.0) d = 0.0;
+            if (d > 1.0) d = 1.0;
         }
+        S.eff[x] = d;
+    }
+}
+
+/* 지금 반 주기에서 [t0, t1] 틱 동안 레그가 켜져 있는 시간. 비교값 > 카운터 일 때 켜진다. */
+static double on_time(double d, double t0, double t1)
+{
+    double on0 = S.down ? S.half_start + (1.0 - d) * D.Th : S.half_start;
+    double on1 = S.down ? S.half_start + D.Th : S.half_start + d * D.Th;
+    double lo = t0 > on0 ? t0 : on0;
+    double hi = t1 < on1 ? t1 : on1;
+    return hi > lo ? hi - lo : 0.0;
+}
+
+static void load_shadow(void)
+{
+    int x;
+    for (x = 0; x < 3; x++) {
+        double d = (double)io.cmp[x] / (double)io.tbprd;
+        S.duty[x] = d > 1.0 ? 1.0 : d;
+    }
+}
+
+/* ───────── 한 스텝(1 μs) 진행. 이 스텝 안에서 ADC 샘플이 일어났으면 1 ───────── */
+static int emt_step(void)
+{
+    double Vdc = par[PP_VDC];
+    double t0 = S.tick, t1 = S.tick + STEP_TICKS;
+    double tb = S.half_start + D.Th;                /* 다음 캐리어 골 또는 정점 */
+    double on[3], vial, vibe, vgal, vgbe, pole[3];
+    Axis   pa, pb;
+    double thg0;
+    int    x, sampled = 0, crossed = (tb <= t1);
+
+    bench_update();                                 /* 외란: 계통 전원 값, 차단기 */
+    pa = S.a;  pb = S.b;  thg0 = S.thg;
+
+    /* 1) 이 스텝에서 각 레그가 켜져 있는 시간. 캐리어 꼭짓점이 스텝 안에 있으면 앞뒤로 나눠 더한다 */
+    for (x = 0; x < 3; x++) on[x] = on_time(S.eff[x], t0, crossed ? tb : t1);
+    if (crossed) {
+        S.half_start = tb;
+        S.down = !S.down;
+        if (!S.down || D.dbl) load_shadow();        /* 로드 시점: 섀도 비교값이 여기부터 적용된다 */
+        effective_duty();
+        for (x = 0; x < 3; x++) on[x] += on_time(S.eff[x], tb, t1);
+    }
+    for (x = 0; x < 3; x++) pole[x] = Vdc * (on[x] / STEP_TICKS - 0.5);
+    vial = (2.0 * pole[0] - pole[1] - pole[2]) / 3.0;
+    vibe = (pole[1] - pole[2]) / SQRT3_D;
+
+    /* 2) 고속 로그 (스텝 시작 시점의 상태) */
+    if (S.nstep % D.log_dec == 0 && S.nlog < LOG_MAX) {
+        int n = S.nlog++;
+        logbuf[LOG_I1_AL][n] = (float)S.a.i1;  logbuf[LOG_I1_BE][n] = (float)S.b.i1;
+        logbuf[LOG_VC_AL][n] = (float)S.a.v;   logbuf[LOG_VC_BE][n] = (float)S.b.v;
+        logbuf[LOG_I2_AL][n] = (float)(D.Gload * S.a.v + (S.brk ? S.a.ig : 0.0));
+        logbuf[LOG_I2_BE][n] = (float)(D.Gload * S.b.v + (S.brk ? S.b.ig : 0.0));
+        logbuf[LOG_VG_AL][n] = (float)(S.Vg * cos(S.thg));
+        logbuf[LOG_VG_BE][n] = (float)(S.Vg * sin(S.thg));
+        logbuf[LOG_VI_AL][n] = (float)vial;    logbuf[LOG_VI_BE][n] = (float)vibe;
     }
 
-    for (j = 0; j < NH; j++) {
-        double pole[3], vial, vibe, thm, vgal, vgbe;
+    /* 3) EMT: 스텝 끝 시점의 전원 값으로 절점 방정식을 푼다 */
+    S.thg += S.wg * EMT_DT_S;
+    vgal = S.Vg * cos(S.thg);
+    vgbe = S.Vg * sin(S.thg);
+    emt_axis(&S.a, vial, vgal);
+    emt_axis(&S.b, vibe, vgbe);
 
-        for (x = 0; x < 3; x++) {
-            /* 이 구간에서 레그가 켜져 있던 시간 비율 (CMP > 카운터 일 때 켜짐) */
-            double f = S.down ? (double)(j + 1) - (1.0 - d[x]) * NH : d[x] * NH - (double)j;
-            if (f < 0.0) f = 0.0;
-            if (f > 1.0) f = 1.0;
-            pole[x] = Vdc * (f - 0.5);
-        }
-        vial = (2.0 * pole[0] - pole[1] - pole[2]) / 3.0;
-        vibe = (pole[1] - pole[2]) / SQRT3_D;
-
-        bench_update();
-        thm = S.thg + 0.5 * S.wg * D.h;
-        vgal = S.Vg * cos(thm);
-        vgbe = S.Vg * sin(thm);
-
-        if (S.nsub % D.log_dec == 0 && S.nlog < LOG_MAX) {
-            double i2al, i2be;
-            int n = S.nlog++;
-            output_current(&i2al, &i2be);
-            logbuf[LOG_I1_AL][n] = (float)S.xa[0];  logbuf[LOG_I1_BE][n] = (float)S.xb[0];
-            logbuf[LOG_VC_AL][n] = (float)S.xa[1];  logbuf[LOG_VC_BE][n] = (float)S.xb[1];
-            logbuf[LOG_I2_AL][n] = (float)i2al;     logbuf[LOG_I2_BE][n] = (float)i2be;
-            logbuf[LOG_VG_AL][n] = (float)vgal;     logbuf[LOG_VG_BE][n] = (float)vgbe;
-            logbuf[LOG_VI_AL][n] = (float)vial;     logbuf[LOG_VI_BE][n] = (float)vibe;
-        }
-
-        step_axis(S.xa, vial, vgal);
-        step_axis(S.xb, vibe, vgbe);
-        S.thg += S.wg * D.h;
-        S.nsub++;
-        S.t = (double)S.nsub * D.h;
+    /* 4) 샘플 시점이 이 스텝 안이면 그 순간의 상태를 보간해 ADC 에 넣는다 */
+    if (crossed && (!S.down || D.dbl)) {
+        double f = (tb - t0) / STEP_TICKS, thb = thg0 + f * (S.thg - thg0);
+        Axis sa = pa, sb = pb;
+        sa.i1 += f * (S.a.i1 - pa.i1);  sa.v += f * (S.a.v - pa.v);  sa.ig += f * (S.a.ig - pa.ig);
+        sb.i1 += f * (S.b.i1 - pb.i1);  sb.v += f * (S.b.v - pb.v);  sb.ig += f * (S.b.ig - pb.ig);
+        adc_sample(&sa, &sb, S.Vg * cos(thb), S.Vg * sin(thb));
+        sampled = 1;
     }
-    S.down = !S.down;
+
+    S.nstep++;
+    S.tick = (double)S.nstep * STEP_TICKS;
+    S.t = (double)S.nstep * EMT_DT_S;
+    return sampled;
 }
 
 /* ───────── 바깥 인터페이스 ───────── */
@@ -309,7 +302,7 @@ static double ceil_to(double x, double step) { return CEIL(x / step) * step; }
 API(plant_reset) void plant_reset(void)
 {
     double S_r = par[PP_S_RATED], Vll = par[PP_V_LL];
-    double xr = par[PP_XR], zg;
+    double L = par[PP_L], RL = par[PP_RL], xr = par[PP_XR], zg;
     int i;
 
     D.E0  = Vll * SQRT(2.0 / 3.0);
@@ -326,9 +319,16 @@ API(plant_reset) void plant_reset(void)
     D.wg0 = 2.0 * PI_D * par[PP_F_GRID];
 
     /* 국부 부하: 차단기 개방 시나리오에서만 출력 버스에 붙는다 */
-    D.G = 0.0;
+    D.Gload = 0.0;
     if ((int)par[PP_SCENARIO] == SC_ISLAND && par[PP_LOAD_PU] > 0.0)
-        D.G = par[PP_LOAD_PU] * S_r / (Vll * Vll);
+        D.Gload = par[PP_LOAD_PU] * S_r / (Vll * Vll);
+
+    /* 동반 모델 상수 (사다리꼴 적분, Δt = 1 μs) */
+    D.G1 = 1.0 / (RL + 2.0 * L / EMT_DT_S);
+    D.K1 = D.G1 * (2.0 * L / EMT_DT_S - RL);
+    D.Gc = 2.0 * D.Ceq / EMT_DT_S;
+    D.Gg = 1.0 / (D.Rg + 2.0 * D.Lg / EMT_DT_S);
+    D.Kg = D.Gg * (2.0 * D.Lg / EMT_DT_S - D.Rg);
 
     /* 센서 풀스케일: 정격의 2.5배(전류), 선간 피크의 1.6배(전압), Vdc의 1.5배 */
     D.Ifs   = ceil_to(2.5 * D.Ipk, 100.0);
@@ -336,49 +336,40 @@ API(plant_reset) void plant_reset(void)
     D.Vdcfs = ceil_to(1.5 * par[PP_VDC], 100.0);
 
     /* 초기 상태: 커패시터는 계통 전압으로 충전, 계통 전류 0 */
-    S.t = 0.0;  S.nsub = 0;  S.nlog = 0;
-    S.brk = 1;  S.ev_done = 0;  S.down = 0;
+    S.t = 0.0;  S.tick = 0.0;  S.nstep = 0;  S.nlog = 0;
+    S.brk = 1;  S.ev_done = 0;  S.down = 0;  S.half_start = 0.0;
     S.thg = 0.0;  S.Vg = D.Vg0;  S.wg = D.wg0;
-    S.xa[1] = D.Vg0;                 S.xb[1] = 0.0;
-    S.xa[2] = 0.0;                   S.xb[2] = 0.0;
-    S.xa[0] = D.G * D.Vg0;           S.xb[0] = D.wg0 * D.Ceq * D.Vg0;
+    S.a.v = D.Vg0;              S.b.v = 0.0;
+    S.a.ig = 0.0;               S.b.ig = 0.0;
+    S.a.ic = 0.0;               S.b.ic = D.wg0 * D.Ceq * D.Vg0;
+    S.a.i1 = D.Gload * D.Vg0;   S.b.i1 = S.b.ic;
+    S.a.e = S.a.v;              S.b.e = S.b.v;
+    S.a.vg = D.Vg0;             S.b.vg = 0.0;
 
     for (i = 0; i < 16; i++) io.adc[i] = 0;
     io.tbprd = 0;  io.etsel = 0;
     io.cmp[0] = io.cmp[1] = io.cmp[2] = 0;
 
-    D.Tsw = 0.0;  D.h = 0.0;  D.Tctrl = 0.0;  D.dbl = 0;  D.log_dec = 1;
-}
-
-static void load_shadow(void)
-{
-    int x;
-    for (x = 0; x < 3; x++) {
-        double d = (double)io.cmp[x] / (double)io.tbprd;
-        S.duty[x] = d > 1.0 ? 1.0 : d;
-    }
+    D.Th = 0.0;  D.Tctrl = 0.0;  D.dbl = 0;  D.log_dec = 1;
 }
 
 API(plant_start) int plant_start(void)
 {
-    double total, vmax, vmin, v[3], v0;
+    double vmax, vmin, v[3], v0;
     int x;
 
-    if (io.tbprd < 100) return 1;                    /* TBPRD 미설정 또는 너무 작음 */
-    D.Tsw   = 2.0 * (double)io.tbprd / TBCLK;
-    D.h     = 0.5 * D.Tsw / NH;
+    if (io.tbprd < 250) return 1;                    /* TBPRD 미설정 또는 너무 작음 (200 kHz 초과) */
+    D.Th    = (double)io.tbprd;
     D.dbl   = (io.etsel == ET_ZEROPRD);
-    D.Tctrl = D.dbl ? 0.5 * D.Tsw : D.Tsw;
-    build_matrices();
+    D.Tctrl = (D.dbl ? 1.0 : 2.0) * D.Th / TBCLK;
 
-    total = par[PP_T_END] / D.h;
-    D.log_dec = (int)CEIL(total / (double)(LOG_MAX - 16));
+    D.log_dec = (int)CEIL(par[PP_T_END] / EMT_DT_S / (double)(LOG_MAX - 16));
     if (D.log_dec < 1) D.log_dec = 1;
 
     /* 첫 ISR 결과가 반영되기 전까지는 커패시터 전압과 같은 전압을 낸다 */
-    v[0] = S.xa[1];
-    v[1] = -0.5 * S.xa[1] + 0.5 * SQRT3_D * S.xb[1];
-    v[2] = -0.5 * S.xa[1] - 0.5 * SQRT3_D * S.xb[1];
+    v[0] = S.a.v;
+    v[1] = -0.5 * S.a.v + 0.5 * SQRT3_D * S.b.v;
+    v[2] = -0.5 * S.a.v - 0.5 * SQRT3_D * S.b.v;
     vmax = v[0];  vmin = v[0];
     for (x = 1; x < 3; x++) { if (v[x] > vmax) vmax = v[x];  if (v[x] < vmin) vmin = v[x]; }
     v0 = -0.5 * (vmax + vmin);
@@ -387,22 +378,16 @@ API(plant_start) int plant_start(void)
         S.duty[x] = d < 0.0 ? 0.0 : (d > 1.0 ? 1.0 : d);
         io.cmp[x] = (uint16_t)(S.duty[x] * io.tbprd + 0.5);
     }
+    effective_duty();
 
-    adc_sample();
+    adc_sample(&S.a, &S.b, S.a.vg, S.b.vg);          /* t = 0 의 샘플 */
     return 0;
 }
 
+/* 다음 ADC 샘플이 나올 때까지 회로를 1 μs 씩 진행한다. 모의가 끝났으면 0 */
 API(plant_advance) int plant_advance(void)
 {
-    /* 1) 직전에 반영된 듀티로 제어 주기 하나를 진행 */
-    run_half();
-    if (!D.dbl) run_half();
-
-    /* 2) 로드 시점: 방금 ISR이 쓴 섀도 비교값이 이제부터 적용된다 */
-    load_shadow();
-
-    /* 3) 같은 순간 ADC 샘플 → 호스트가 ISR을 부른다 */
-    adc_sample();
+    while (!emt_step()) { }
     return S.t < par[PP_T_END] ? 1 : 0;
 }
 
@@ -411,7 +396,7 @@ API(plant_get) double plant_get(int id)
     switch (id) {
     case PG_TIME:   return S.t;
     case PG_T_CTRL: return D.Tctrl;
-    case PG_F_SW:   return D.Tsw > 0.0 ? 1.0 / D.Tsw : 0.0;
+    case PG_F_SW:   return D.Th > 0.0 ? TBCLK / (2.0 * D.Th) : 0.0;
     case PG_LG:     return D.Lg;
     case PG_RG:     return D.Rg;
     case PG_I_FS:   return D.Ifs;
@@ -420,7 +405,7 @@ API(plant_get) double plant_get(int id)
     case PG_E0:     return D.E0;
     case PG_I_PK:   return D.Ipk;
     case PG_LOG_N:  return (double)S.nlog;
-    case PG_LOG_DT: return D.h * (double)D.log_dec;
+    case PG_LOG_DT: return EMT_DT_S * (double)D.log_dec;
     case PG_P_REF:  return cmd_p();
     case PG_Q_REF:  return cmd_q();
     case PG_BRK:    return (double)S.brk;
@@ -428,6 +413,7 @@ API(plant_get) double plant_get(int id)
     case PG_FG:     return S.wg / (2.0 * PI_D);
     case PG_C_EQ:   return D.Ceq;
     case PG_ZB:     return D.Zb;
+    case PG_EMT_DT: return EMT_DT_S;
     }
     if (id >= 0 && id < PP_COUNT) return par[id];
     return 0.0;

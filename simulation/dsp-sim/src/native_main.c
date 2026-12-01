@@ -19,7 +19,7 @@ static const struct { const char *name; int id; double def; } PARAMS[] = {
     {"load_pu", PP_LOAD_PU, 0.6}, {"t_end", PP_T_END, 1.0}, {"t_ev", PP_T_EV, 0.4},
     {"scenario", PP_SCENARIO, SC_PSTEP}, {"p0", PP_P0_PU, 0.5}, {"p1", PP_P1_PU, 1.0}, {"q1", PP_Q1_PU, 0.3},
     {"df", PP_DF_HZ, -0.2}, {"dph", PP_DPH_DEG, 20.0}, {"sag_pu", PP_SAG_PU, 0.5}, {"sag_s", PP_SAG_S, 0.15},
-    {"deadtime", PP_DEADTIME, 0.0}, {"f_sw", PP_F_SW, 10e3}, {"double_update", PP_DOUBLE_UPDATE, 1.0},
+    {"deadtime", PP_DEADTIME, 0.0}, {"f_sw", PP_F_SW, 16e3}, {"double_update", PP_DOUBLE_UPDATE, 0.0},
     {"i_max", PP_I_MAX_PU, 1.2},
 };
 #define NPARAM ((int)(sizeof PARAMS / sizeof PARAMS[0]))
