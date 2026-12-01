@@ -21,16 +21,13 @@
     VG_PU: 1, F_GRID: 60, LOAD_PU: 0.6, T_END: 1.0, T_EV: 0.4, SCENARIO: 1, P0_PU: 0.5, P1_PU: 1.0, Q1_PU: 0.3,
     DF_HZ: -0.2, DPH_DEG: 20, SAG_PU: 0.5, SAG_S: 0.15, DEADTIME: 0, F_SW: 10e3, DOUBLE_UPDATE: 1, I_MAX_PU: 1.2 };
 
-  var mathEnv = {
-    sin: Math.sin, cos: Math.cos, tan: Math.tan, atan2: Math.atan2, exp: Math.exp, log: Math.log, pow: Math.pow,
-    sinf: function (x) { return Math.fround(Math.sin(x)); },
-    cosf: function (x) { return Math.fround(Math.cos(x)); },
-    tanf: function (x) { return Math.fround(Math.tan(x)); },
-    atan2f: function (y, x) { return Math.fround(Math.atan2(y, x)); },
-    expf: function (x) { return Math.fround(Math.exp(x)); },
-    logf: function (x) { return Math.fround(Math.log(x)); },
-    powf: function (x, y) { return Math.fround(Math.pow(x, y)); }
-  };
+  var mathEnv = {};
+  ['sin', 'cos', 'tan', 'asin', 'acos', 'atan', 'atan2', 'exp', 'log', 'pow'].forEach(function (nm) {
+    mathEnv[nm] = Math[nm];
+    mathEnv[nm + 'f'] = function (x, y) { return Math.fround(Math[nm](x, y)); };
+  });
+  mathEnv.fmod = function (x, y) { return x % y; };
+  mathEnv.fmodf = function (x, y) { return Math.fround(x % y); };
 
   function toModule(x) { return x instanceof WebAssembly.Module ? x : new WebAssembly.Module(x); }
 
