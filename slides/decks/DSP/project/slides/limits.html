@@ -1,0 +1,19 @@
+<section id="limits" data-transition="fade">
+<div class="band"></div>
+<div class="head">
+<p class="eyebrow">3 · 결과와 한계 · 적용 범위</p>
+<h2 class="title">이 코드와 숫자가 말해 주는 범위</h2>
+</div>
+<div class="row">
+<div class="card" style="flex:1"><p class="card-t">게인과 계통 조건</p><p class="card-b">구조를 보이기 위한 값이다. 검증된 제품 설계가 아니고, 안정성 시험이나 인증 자료도 아니다</p></div>
+<div class="card" style="flex:1"><p class="card-t">코드에 없는 것</p><p class="card-b">하드웨어 트립, 단독운전 검출, 병입 동기 시퀀스, 고장 중 GFM 위상 관리</p></div>
+</div>
+<div class="row">
+<div class="card" style="flex:1"><p class="card-t">플랜트 모델</p><p class="card-b">이상 스위치, DC 링크는 이상 전압원, 평형 3상 3선식. 데드타임은 전압·시간 손실로만 반영한다</p></div>
+<div class="card" style="flex:1"><p class="card-t">스위칭 주파수</p><p class="card-b">주기마다 1회 제어로 16 kHz, 20 kHz는 SCR 1.5~20에서 안정했다. 12 kHz 이하는 SCR 20에서 무너진다. LC 공진이 1.3~2.6 kHz라서다</p></div>
+</div>
+<div class="navy"><p class="navy-t">직접 돌려 보기</p><p class="navy-b">simulation/dsp-sim/dist/pcs-dsp-sim.html 을 브라우저로 열고, 사용자 탭에서 코드를 고쳐 실행한다. PC에서는 build/sim_gfl scenario=3</p></div>
+<p class="foot-l">코드로 읽는 GFL과 GFM</p>
+<p class="foot-r">21 / 21</p>
+<aside>마지막으로 이 자료의 범위입니다. 첫째, 코드의 게인과 계통 조건은 구조를 보이기 위해 정한 값입니다. 검증된 500 kW 제품 설계가 아니고, 안정성 시험 결과나 인증 자료도 아닙니다. 둘째, 이 코드에는 없는 것이 있습니다. 하드웨어 과전류 트립, 단독운전 검출, 병입 동기 시퀀스, 그리고 고장 중에 GFM의 각도를 관리하는 전략입니다. 셋째, 플랜트는 이상 스위치와 이상 DC 전압원, 평형 3상 3선식을 가정합니다. 넷째, 스위칭 주파수입니다. 스위칭 주기마다 한 번 제어하는 조건에서 16 kHz와 20 kHz는 단락비 1.5에서 20까지 두 제어 모두 안정했습니다. 단, GFL은 단락비 1.5에서 1.0 pu를 보낼 수 없어 전류 제한에 걸립니다. 12 kHz 이하로 낮추면 강한 계통인 단락비 20에서 무너집니다. 이 필터의 LC 공진이 계통 임피던스에 따라 1.3에서 2.6 kHz 사이에 있고, 제어 주파수가 낮으면 전류 루프가 이 공진을 감쇠하지 못하기 때문입니다. 시뮬레이터 파일을 브라우저로 열면 지금 본 코드를 직접 고쳐 가며 확인할 수 있습니다.</aside>
+</section>

@@ -1,0 +1,19 @@
+<section id="cover" class="cover" data-transition="fade">
+<div class="band-b"></div>
+<div style="display:flex;flex-direction:column;gap:28px">
+<p style="font-size:28px;font-weight:600;letter-spacing:8px;color:#b9f179">PCS DSP 시뮬레이터 · 코드 해설</p>
+<h1 style="font-size:96px;font-weight:800;line-height:1.12;letter-spacing:-2px;color:#ffffff">코드로 읽는 GFL과 GFM</h1>
+<p style="font-size:36px;line-height:1.4;color:#c6d4e6">측정에서 PWM까지 11단계. 그중 <b style="color:#ffffff">8단계는 같은 코드</b>이고, 다른 것은 각도의 출처와 외부 루프다</p>
+</div>
+<div style="display:flex;gap:64px;align-items:flex-end">
+<div style="display:flex;flex-direction:column;gap:8px">
+<p style="font-size:24px;color:#8fa6c4">기준 코드</p>
+<p style="font-size:30px;color:#ffffff">simulation/dsp-sim/src · ctrl_gfl.c, ctrl_gfm.c, plant.c</p>
+</div>
+<div style="display:flex;flex-direction:column;gap:8px">
+<p style="font-size:24px;color:#8fa6c4">연산 주기</p>
+<p style="font-size:30px;color:#ffffff">전기회로 EMT 1 μs · 제어 16 kHz (62.5 μs)</p>
+</div>
+</div>
+<aside>이 자료는 PCS DSP 시뮬레이터의 실제 소스를 따라가며 계통추종 GFL과 계통형성 GFM을 나란히 읽습니다. 두 제어기는 같은 전력회로, 같은 센서 아홉 채널을 쓰고, 인터럽트 서비스 루틴 안의 열한 단계 가운데 여덟 단계가 글자 그대로 같은 코드입니다. 다른 곳은 세 군데, 각도를 어디서 얻는지와 외부 루프가 무엇을 만드는지입니다. 기준 코드는 저장소의 simulation/dsp-sim/src 폴더입니다. 전기회로는 EMT 알고리즘으로 1 마이크로초마다 풀고, 제어는 스위칭 주파수 16 kHz에 맞춰 62.5 마이크로초마다 한 번 돕니다.</aside>
+</section>

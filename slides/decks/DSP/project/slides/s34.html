@@ -1,0 +1,28 @@
+<section id="s34" data-transition="fade">
+<div class="band"></div>
+<div class="head">
+<p class="eyebrow">2 · ISR 11단계 · [3] [4] 다른 단계</p>
+<h2 class="title">[3] [4] 각도: GFL은 재고, GFM은 만든다</h2>
+</div>
+<div class="row">
+<div class="col">
+<p class="lab-gfl">GFL · PLL이 v_C 에서 각도를 잰다</p>
+<div class="codebox">
+<p class="file">ctrl_gfl.c</p>
+<p class="src">float32 c = cosf(theta);<br>float32 s = sinf(theta);<br>float32 vd =&#160; val * c + vbe * s;<br>float32 vq = -val * s + vbe * c;<br><span style="color:#b9f179">omega = w0 + pi_run(&amp;pll, vq / E0, Ts, 0);</span><br><span style="color:#8fa6c4">…</span><br>float32 i1d =&#160; i1al * c + i1be * s;<br>float32 i1q = -i1al * s + i1be * c;<br><span style="color:#8fa6c4">…</span><br>theta = wrap_2pi(theta + omega * Ts);</p>
+</div>
+<img src="/_blob/2e6f176967ab16a80df237b8aeffb877" alt="ω = ω0 + PI(v_q / E0), θ ← θ + ω Ts" style="width:600px;height:97px;object-fit:contain">
+</div>
+<div class="col">
+<p class="lab-gfm">GFM · 스스로 적분한 각도를 쓴다 (PLL 없음)</p>
+<div class="codebox">
+<p class="file">ctrl_gfm.c</p>
+<p class="src">float32 c = cosf(theta);<br>float32 s = sinf(theta);<br>float32 vd&#160; =&#160; val * c + vbe * s;<br>float32 vq&#160; = -val * s + vbe * c;<br>float32 i1d =&#160; i1al * c + i1be * s;<br>float32 i1q = -i1al * s + i1be * c;<br><span style="color:#8fa6c4">…</span><br><span style="color:#b9f179">omega = w0 + mp * (Cmd.P_ref - P_f);</span><br><span style="color:#8fa6c4">…</span><br>theta = wrap_2pi(theta + omega * Ts);</p>
+</div>
+<img src="/_blob/766276a02f6d524e568fedf9f61e5416" alt="ω = ω0 + m_p (P* − P_f), θ ← θ + ω Ts" style="width:720px;height:60px;object-fit:contain">
+</div>
+</div>
+<p class="foot-l">코드로 읽는 GFL과 GFM</p>
+<p class="foot-r">11 / 21</p>
+<aside>첫 번째로 다른 곳입니다. 두 코드 모두 theta의 코사인과 사인을 구하고 같은 식으로 Park 변환을 합니다. 변환 식 자체는 같습니다. 다른 것은 연두색으로 표시한 한 줄, 주파수 omega를 어디서 얻느냐입니다. 왼쪽 GFL은 PLL입니다. 방금 변환한 출력 버스 전압의 q축 성분 vq를 PI 제어기에 넣어, vq가 0이 되도록 주파수를 조정합니다. 각도가 계통 전압을 따라가는 구조입니다. 계통 위상이 뛰면 vq가 생기고 PLL이 그만큼 따라갑니다. 오른쪽 GFM에는 PLL이 없습니다. 주파수는 6단계의 droop 식, 정격 주파수 더하기 계수 곱하기 지령과 실제 유효전력의 차이로 정해집니다. 전압 측정이 주파수 식에 들어가지 않습니다. 마지막 줄은 두 코드가 같습니다. 주파수를 적분해 다음 주기의 각도를 만듭니다. GFL에서 4단계가 따로 표시된 이유는 전압의 Park 변환이 PLL 때문에 3단계로 먼저 올라가 있어서 코드 배치가 다르기 때문입니다.</aside>
+</section>

@@ -1,0 +1,12 @@
+<section id="result-fig" data-transition="fade">
+<div class="band"></div>
+<div class="head">
+<p class="eyebrow">3 · 결과와 한계 · 파형</p>
+<h2 class="title">같은 외란에 두 코드는 반대로 반응한다</h2>
+</div>
+<div class="figbox"><img src="/_blob/275a04227f5f3f62e00e48b71b541861" alt="출력 유효전력 P의 시간 파형 세 개. P 지령 계단: GFL은 40 ms 안에 500 kW, GFM은 약 0.29 s 뒤. 계통 주파수 −0.2 Hz: GFL은 250 kW 그대로, GFM은 +166 kW. 계통 위상 +20°: GFL은 246~251 kW, GFM은 최소 −483 kW까지 내려갔다 돌아온다" style="width:1400px;height:525px;object-fit:contain"></div>
+<p class="txt">파랑 GFL, 초록 GFM. 500 kW · 380 V · 16 kHz · SCR 5, 처음 0.5 pu 운전. 선은 4 ms 이동 평균이다</p>
+<p class="foot-l">코드로 읽는 GFL과 GFM</p>
+<p class="foot-r">19 / 21</p>
+<aside>코드의 차이가 결과에서 어떻게 나타나는지 봅니다. 시뮬레이터를 같은 조건으로 돌려 출력 유효전력을 그린 것입니다. 파랑이 GFL, 초록이 GFM입니다. 왼쪽은 P 지령을 0.5에서 1.0 pu로 올린 경우입니다. GFL은 지령을 전류로 바로 바꾸므로 40 밀리초 안에 500 kW에 도달합니다. GFM은 지령이 주파수를 조금 올리고, 각도가 벌어지면서 전력이 옮겨 가므로 약 0.29초가 걸립니다. 가운데는 계통 주파수가 0.2 Hz 떨어진 경우입니다. GFL은 PLL이 주파수만 따라가고 전력은 250 kW 그대로입니다. GFM은 droop 식에 따라 166 kW를 더 냅니다. 계수 1퍼센트로 계산한 0.33 pu와 같습니다. 오른쪽은 계통 위상이 20도 앞으로 뛴 경우입니다. GFL은 PLL이 따라가서 전력이 246에서 251 kW 사이에 머뭅니다. GFM은 전압원이라 위상 차이만큼 전력이 순간적으로 바뀌어, 4밀리초 평균으로 마이너스 483 kW까지 내려갔다가 돌아옵니다. 이 시나리오에서는 계통 위상이 앞서 나가므로 전력을 흡수하는 방향입니다.</aside>
+</section>

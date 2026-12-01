@@ -1,0 +1,22 @@
+<section id="s8" data-transition="fade">
+<div class="band"></div>
+<div class="head">
+<p class="eyebrow">2 · ISR 11단계 · [8] 두 제어 공통</p>
+<h2 class="title">[8] 전류 루프는 두 제어가 같은 코드를 쓴다</h2>
+</div>
+<div class="row">
+<div class="codebox" style="width:1200px">
+<p class="file">ctrl_gfl.c = ctrl_gfm.c · epwm1_isr()</p>
+<p class="src"><span style="color:#8fa6c4">/* [8] 전류 루프: i1 피드백 + v_C 전향보상 + ωL 비간섭 */</span><br>float32 ud = vd - omega * L * i1q + pi_run(&amp;pi_id, i1d_ref - i1d, Ts, v_lim);<br>float32 uq = vq + omega * L * i1d + pi_run(&amp;pi_iq, i1q_ref - i1q, Ts, v_lim);<br>float32 umax = 0.95f * vdc * INV_SQRT3;<br>float32 umag = sqrtf(ud * ud + uq * uq);<br>if (umag &gt; umax) {<br>&#160;&#160;&#160;&#160;ud *= umax / umag;<br>&#160;&#160;&#160;&#160;uq *= umax / umag;<br>&#160;&#160;&#160;&#160;v_lim = 1;<br>} else {<br>&#160;&#160;&#160;&#160;v_lim = 0;<br>}</p>
+</div>
+<div class="col">
+<p class="pill-same" style="align-self:flex-start">두 파일이 같은 코드</p>
+<div class="card"><p class="card-t">세 항의 합</p><p class="card-b">측정한 v_C, ωL 비간섭, i1 오차의 PI</p></div>
+<div class="card"><p class="card-t">대역 600 Hz</p><p class="card-b">제어 주파수의 1/20, 상한 600 Hz. kp = L × ωc</p></div>
+<div class="card"><p class="card-t">umax = 411 V</p><p class="card-b">0.95 × Vdc / √3, Vdc 750 V 기준. 넘으면 v_lim</p></div>
+</div>
+</div>
+<p class="foot-l">코드로 읽는 GFL과 GFM</p>
+<p class="foot-r">16 / 21</p>
+<aside>8단계 전류 루프도 같은 코드입니다. GFL이 전류원이고 GFM이 전압원이라고 해도, 가장 안쪽에서 스위치 전류를 직접 다루는 루프는 똑같습니다. 출력 전압 지령 ud와 uq는 세 항의 합입니다. 첫째는 측정한 출력 버스 전압을 그대로 더하는 전향보상, 둘째는 dq 축 사이의 결합을 지우는 오메가 L 항, 셋째는 인덕터 전류 오차에 대한 PI입니다. PI 게인은 ctrl_init에서 정합니다. 대역은 제어 주파수의 20분의 1이고 상한이 600 Hz라서 16 kHz에서는 600 Hz입니다. 그 아래 줄들은 전압 한계입니다. 선형 변조 범위인 Vdc 나누기 루트 3에 0.95를 곱한 값, Vdc 750 V에서 411 V를 넘으면 크기를 줄이고 v_lim을 세웁니다. 이 v_lim이 앞 장에서 본 대로 전류 루프 PI의 적분을 다룹니다. 여기 쓰인 인덕턴스 L은 실제 필터 인덕터이고, GFM의 가상 임피던스에 쓰는 Lv와는 다른 값입니다.</aside>
+</section>

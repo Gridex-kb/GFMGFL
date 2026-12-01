@@ -1,0 +1,23 @@
+<section id="iface" data-transition="fade">
+<div class="band"></div>
+<div class="head">
+<p class="eyebrow">1 · 시뮬레이터 · 인터페이스</p>
+<h2 class="title">읽는 채널은 같고, 쓰는 곳이 다르다</h2>
+</div>
+<table class="tbl">
+<tr><th style="width:17%">ADC 결과</th><th style="width:27%">신호와 위치</th><th style="width:28%;color:#2463c8">GFL 코드에서</th><th style="width:28%;color:#3aa150">GFM 코드에서</th></tr>
+<tr><td><b>ADCRESULT0 · 1</b></td><td>i1 a·b상, L과 C 분기 사이</td><td>전류 루프 피드백</td><td>전류 루프 피드백</td></tr>
+<tr><td><b>ADCRESULT2 · 3</b></td><td>i2 a·b상, C 분기 뒤</td><td>P·Q 계산</td><td>P·Q, 가상 임피던스, 전향보상</td></tr>
+<tr><td><b>ADCRESULT4 · 5</b></td><td>v_C 선간 ab·bc, 출력 버스</td><td>PLL 입력, P·Q, 전향보상</td><td>전압 루프 피드백, P·Q</td></tr>
+<tr><td><b>ADCRESULT6 · 7</b></td><td>v_grid 선간, 차단기 계통 측</td><td>읽지 않음</td><td>읽지 않음</td></tr>
+<tr><td><b>ADCRESULT8</b></td><td>Vdc, DC 링크</td><td>듀티 정규화, 전압 한계</td><td>듀티 정규화, 전압 한계</td></tr>
+</table>
+<div class="row">
+<div class="card" style="flex:1"><p class="card-t">DSP → 플랜트</p><p class="card-b">TBPRD, ETSEL 은 초기화 때 한 번. EPwm1/2/3Regs.CMPA 는 ISR마다</p></div>
+<div class="card" style="flex:1"><p class="card-t">상위 → DSP</p><p class="card-b">Cmd.P_ref, Cmd.Q_ref. 실기에서는 통신으로 받는 운전 지령</p></div>
+<div class="card" style="flex:1"><p class="card-t">DSP → 스코프</p><p class="card-b">Mon: 각도, 주파수, P, Q, dq 전압·전류, 제한 상태</p></div>
+</div>
+<p class="foot-l">코드로 읽는 GFL과 GFM</p>
+<p class="foot-r">8 / 21</p>
+<aside>인터페이스를 표로 봅니다. 표의 쓰임 칸은 두 소스 파일에서 ADC를 읽는 줄 끝에 달린 주석을 그대로 옮긴 것입니다. 인덕터 전류 i1은 두 제어 모두 내부 전류 루프의 피드백입니다. 출력 전류 i2는 GFL에서는 P와 Q 계산에만 쓰이고, GFM에서는 가상 임피던스의 입력과 전압 루프의 전향보상에도 쓰입니다. 출력 버스 전압 v_C가 가장 다릅니다. GFL에서는 PLL의 입력이고, GFM에서는 전압 루프가 맞춰야 할 피드백입니다. 같은 신호가 한쪽에서는 따라갈 기준이고 다른 쪽에서는 만들어 낼 대상입니다. 차단기 계통 측 전압은 병입 동기에 쓸 채널인데 이 코드에는 병입 시퀀스가 없어서 둘 다 읽지 않습니다. 아래는 나머지 방향입니다. DSP에서 플랜트로는 캐리어 주기와 샘플 시점 설정이 한 번, 비교값이 인터럽트마다 갑니다. 운전 지령은 Cmd로 들어오고, Mon에 쓴 값은 스코프에 나옵니다.</aside>
+</section>

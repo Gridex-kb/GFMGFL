@@ -1,0 +1,29 @@
+<section id="summary" data-transition="fade">
+<div class="band"></div>
+<div class="head">
+<p class="eyebrow">도입 · 한 장 요약</p>
+<h2 class="title">같은 하드웨어, 같은 센서, 다른 세 단계</h2>
+</div>
+<div class="row">
+<div class="card" style="flex:1"><p class="big">9채널</p><p class="card-b">두 제어기가 읽는 ADC는 같다. 전류 4, 전압 4, Vdc. 그중 v_grid 2채널은 둘 다 읽지 않는다</p></div>
+<div class="card" style="flex:1"><p class="big">8 / 11</p><p class="card-b">epwm1_isr() 의 11단계 가운데 8단계는 두 파일의 코드가 글자 그대로 같다</p></div>
+<div class="navy" style="flex:1"><p class="big" style="color:#b9f179">3단계</p><p class="navy-b">다른 곳은 [3] 각도, [4] Park, [6] 외부 루프. 각도의 출처와 전류 지령을 만드는 방법이다</p></div>
+</div>
+<div style="display:grid;grid-template-columns:repeat(11, 1fr);gap:10px">
+<div class="card" style="padding:14px 8px;align-items:center;gap:2px"><p class="card-t">1</p><p class="note">ADC</p></div>
+<div class="card" style="padding:14px 8px;align-items:center;gap:2px"><p class="card-t">2</p><p class="note">Clarke</p></div>
+<div class="navy" style="padding:14px 8px;align-items:center;gap:2px"><p class="navy-b" style="font-weight:800">3</p><p class="navy-t">각도</p></div>
+<div class="navy" style="padding:14px 8px;align-items:center;gap:2px"><p class="navy-b" style="font-weight:800">4</p><p class="navy-t">Park</p></div>
+<div class="card" style="padding:14px 8px;align-items:center;gap:2px"><p class="card-t">5</p><p class="note">P·Q</p></div>
+<div class="navy" style="padding:14px 8px;align-items:center;gap:2px"><p class="navy-b" style="font-weight:800">6</p><p class="navy-t">외부 루프</p></div>
+<div class="card" style="padding:14px 8px;align-items:center;gap:2px"><p class="card-t">7</p><p class="note">제한</p></div>
+<div class="card" style="padding:14px 8px;align-items:center;gap:2px"><p class="card-t">8</p><p class="note">전류 루프</p></div>
+<div class="card" style="padding:14px 8px;align-items:center;gap:2px"><p class="card-t">9</p><p class="note">역 Park</p></div>
+<div class="card" style="padding:14px 8px;align-items:center;gap:2px"><p class="card-t">10</p><p class="note">변조</p></div>
+<div class="card" style="padding:14px 8px;align-items:center;gap:2px"><p class="card-t">11</p><p class="note">CMP</p></div>
+</div>
+<p class="txt">남색 칸이 다른 단계다. GFL은 <b style="color:#2463c8">PLL로 각도를 재고 전류를 지령</b>하고, GFM은 <b style="color:#3aa150">각도를 스스로 만들고 전압을 지령</b>한다</p>
+<p class="foot-l">코드로 읽는 GFL과 GFM</p>
+<p class="foot-r">2 / 21</p>
+<aside>결론부터 봅니다. 첫째, 두 제어기가 읽는 ADC 채널은 같습니다. 인덕터 전류 두 상, 출력 전류 두 상, 출력 버스 선간전압 두 개, Vdc입니다. 차단기 계통 측 전압 두 채널은 준비돼 있지만 두 코드 모두 읽지 않습니다. 둘째, 인터럽트 루틴 안의 열한 단계 가운데 여덟 단계는 두 파일에서 글자 그대로 같습니다. 시뮬레이터 화면의 알고리즘 경로가 소스를 직접 비교해 보여 주는 결과입니다. 셋째, 다른 곳은 3번 각도, 4번 Park, 6번 외부 루프입니다. GFL은 측정한 전압에서 PLL로 각도를 얻고 전류 지령을 만듭니다. GFM은 droop 주파수를 적분해 각도를 스스로 만들고, 전압 지령을 거쳐 전류 지령을 만듭니다. 이후 장은 이 순서대로 코드를 봅니다.</aside>
+</section>

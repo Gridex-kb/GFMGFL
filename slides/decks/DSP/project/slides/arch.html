@@ -1,0 +1,12 @@
+<section id="arch" data-transition="fade">
+<div class="band"></div>
+<div class="head">
+<p class="eyebrow">1 · 시뮬레이터 · 구조</p>
+<h2 class="title">플랜트와 DSP 코드 사이로는 레지스터 값만 오간다</h2>
+</div>
+<div class="figbox"><img src="/_blob/1cc29736fde07a214c62a0b8f168b385" alt="왼쪽 플랜트 plant.c(전기회로 EMT, 스텝 1 μs), 가운데 호스트(레지스터 복사), 오른쪽 DSP 코드 ctrl_gfl.c와 ctrl_gfm.c(스위칭 주기마다 epwm1_isr 1회). 플랜트에서 DSP로 ADCRESULT0~8, DSP에서 플랜트로 TBPRD, ETSEL, CMPA" style="width:1500px;height:525px;object-fit:contain"></div>
+<p class="txt">제어기를 GFL에서 GFM으로 바꿔도 <b class="ink">플랜트와 호스트는 그대로</b>다. 스위칭 주파수도 코드가 TBPRD에 쓴 값으로 정해진다</p>
+<p class="foot-l">코드로 읽는 GFL과 GFM</p>
+<p class="foot-r">3 / 21</p>
+<aside>시뮬레이터는 세 부분입니다. 왼쪽 플랜트는 plant.c 한 파일로, PWM 캐리어와 브리지, L과 C와 계통 회로, ADC를 모의합니다. 오른쪽은 DSP 코드, ctrl_gfl.c나 ctrl_gfm.c입니다. 가운데 호스트는 둘 사이에서 레지스터 값만 옮깁니다. 플랜트에서 DSP로는 ADC 결과 아홉 채널이 12비트 카운트로 갑니다. DSP에서 플랜트로는 초기화 때 TBPRD와 ETSEL이 한 번, 그리고 인터럽트마다 세 상의 비교값 CMPA가 갑니다. 그래서 제어기를 바꿔도 플랜트와 호스트 코드는 한 줄도 바뀌지 않습니다. 스위칭 주파수도 화면에서 정한 값이 Sys.f_sw로 전달되고, 코드가 계산해 TBPRD에 쓴 값이 실제 캐리어 주기가 됩니다.</aside>
+</section>

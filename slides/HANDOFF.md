@@ -195,6 +195,15 @@ python3 sheet.py ../lecture-figs/L05 <scratchpad>/sheet.png "M*.png"   # 밀착 
 - 확인한 수치(보고서): T07 GFM 피크 +0.64, 50 % 3.1 ms, 90 % 8.4 ms, 10 ms 유효전류 +0.68; T05a H_eq GFM 3.44 / GFL+SI 1.09 / GFL −2.86; T11 ζ 30.7 % @ 1.27 Hz(극값 −0.181/+0.061/−0.024, 반주기 비 0.36); T01 GFM 59.60 Hz = 60[1+0.02(0.5−0.8)]; T09 GFM P 0.05 고착 위상 +60°; T10 4.3 / 90.2 ms; T13 199/197 ms. 페이저 ΔP 예상 0.40 pu(δ0 21.5°).
 - 덱 31장, 실습 `practice/lec10_compliance.py` 전부 `[OK]`(실습 6 `--emt`는 T10·T07 평균값, 약 2 분; 결론은 스위칭 보고서와 같다).
 
+## 7g. 코드 해설 덱 "코드로 읽는 GFL과 GFM" (DSP) 메모
+
+- 강의 번호와 별개인 덱이다. `simulation/dsp-sim/src`의 실제 코드(`ctrl_gfl.c`, `ctrl_gfm.c`, `ctrl_lib.h`, `plant.c`, `native_main.c`)를 GFL·GFM 나란히 읽는다. 21장. https://claude.ai/artifact/XXLG8zigjxeCJ2BBoJbLdr
+- 소스 `slides/decks/DSP/project`(이 덱은 `v:5` + `format` + `deck.css` 방식이라 공통 스타일이 `deck.css`에 있다. 1~10강 덱은 인라인 스타일), 그림 `slides/figs-src/DSP/F01~F04`(구조, 두 시계, 동반 모델, 결과 파형), 수식 `E01~E08`.
+- 숫자는 네이티브 실행기로 뽑는다: `python slides/figs-src/DSP/_data.py [실행기 폴더]`(기본 `simulation/dsp-sim/build`, `make native` 필요). 표의 값은 `build/sim_gfl -q scenario=N`, `sim_gfm` 출력 그대로다.
+- 코드 발췌 검증: `python slides/figs-src/DSP/_verify_code.py`가 슬라이드의 코드 조각이 소스에 그대로 있는지 확인한다(공백·주석 무시). 소스를 고치면 다시 돌려 어긋난 장을 고친다.
+- anti-windup 비교(`aw` 장)의 숫자는 소스 사본에서 `pi_run`의 조건을 `if (!sat)`로 바꿔 `vdc=600`으로 돌린 값이다(GFL 592.7 kW 고착 대 499.7 kW).
+- 색은 GFL 파랑 `#2463c8`, GFM 초록 `#3aa150`(시뮬레이터 화면과 같다). 기본 조건 16 kHz · 주기당 1회 제어 · EMT 1 μs가 바뀌면 `clocks`, `s9`, `s10`, `result*`, `limits` 장의 수치를 다시 확인한다.
+
 ## 8. 6강 이후 메모
 
 - 6강 C08 GFL: SRF-PLL(Kp = 2ζωn/ωb, Ki = ωn²/ωb, ±10 % 제한), PLL 대역폭, P/Q 제어, FRT(0.85 진입, 0.92·30 ms 복귀, iq = 0.95·Imax). 교재 그림: PLL 대역폭, FRT 순환, 위상점프 GFL.

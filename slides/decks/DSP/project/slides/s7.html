@@ -1,0 +1,22 @@
+<section id="s7" data-transition="fade">
+<div class="band"></div>
+<div class="head">
+<p class="eyebrow">2 · ISR 11단계 · [7] 두 제어 공통</p>
+<h2 class="title">[7] 전류 지령을 I_max 원 안으로 묶는다</h2>
+</div>
+<div class="row">
+<div class="codebox" style="width:960px">
+<p class="file">ctrl_gfl.c = ctrl_gfm.c · epwm1_isr()</p>
+<p class="src"><span style="color:#8fa6c4">/* [7] 전류 지령 제한: 크기를 I_max 원 안으로 */</span><br>float32 imag = sqrtf(i1d_ref * i1d_ref + i1q_ref * i1q_ref);<br>if (imag &gt; I_max) {<br>&#160;&#160;&#160;&#160;i1d_ref *= I_max / imag;<br>&#160;&#160;&#160;&#160;i1q_ref *= I_max / imag;<br>&#160;&#160;&#160;&#160;<span style="color:#b9f179">i_lim = 1;</span><br>} else {<br>&#160;&#160;&#160;&#160;i_lim = 0;<br>}</p>
+</div>
+<div class="col">
+<p class="pill-same" style="align-self:flex-start">두 파일이 같은 코드</p>
+<div class="card"><p class="card-t">I_max = 1.2 pu = 1289 A</p><p class="card-b">정격 전류 피크 1074 A의 1.2배. 방향은 그대로 두고 크기만 줄인다</p></div>
+<div class="card"><p class="card-t">묶는 것은 지령이다</p><p class="card-b">실제 전류는 지연 때문에 잠깐 넘을 수 있다. 전압 강하 0.5 pu·150 ms에서 GFM의 i1 피크는 1353 A (1.26 pu)</p></div>
+<div class="navy"><p class="navy-t">i_lim</p><p class="navy-b">다음 주기에 외부 루프 PI로 돌아가 적분을 다룬다</p></div>
+</div>
+</div>
+<p class="foot-l">코드로 읽는 GFL과 GFM</p>
+<p class="foot-r">14 / 21</p>
+<aside>7단계는 다시 같은 코드입니다. 6단계에서 어떤 길로 왔든 여기서 인덕터 전류 지령의 크기를 I_max로 묶습니다. dq 평면에서 반지름이 I_max인 원 밖으로 나간 지령을 원 위로 끌어당기는 방식이라 방향은 유지됩니다. I_max는 정격 전류 피크 1074 A의 1.2배, 1289 A입니다. 주의할 점은 묶는 대상이 지령이라는 것입니다. 실제 전류는 1.5주기 지연과 전류 루프의 응답 때문에 잠깐 상한을 넘을 수 있습니다. 시뮬레이터의 전압 강하 시나리오, 계통 전압이 150 밀리초 동안 0.5 pu로 떨어지는 경우에 GFM의 인덕터 전류 피크는 1353 A, 1.26 pu로 지령 상한보다 큽니다. 그래서 실기에서는 이 아래에 하드웨어 과전류 보호가 따로 있어야 합니다. 이 시뮬레이터에는 하드웨어 트립이 없습니다. 연두색 i_lim은 제한에 걸렸다는 표시로, 다음 주기에 외부 루프 PI에 전달됩니다. 다음 장에서 봅니다.</aside>
+</section>

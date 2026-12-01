@@ -1,0 +1,39 @@
+/* 코드로 읽는 GFL과 GFM — 공통 스타일. 색은 GriDeX 디자인 베이스: 남색 #013364, 파랑 #2463c8, 초록 #3aa150, 연두 #b9f179, 청록 #037673 */
+section { background:#fbfcfd; color:#45546b; font-family:'Pretendard Variable', 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif; padding:128px 128px 160px; display:flex; flex-direction:column; gap:32px; }
+.cover { background:#013364; color:#ffffff; justify-content:space-between; }
+.band { position:absolute; left:0; top:0; width:1920px; height:12px; background:linear-gradient(90deg, #2463c8 0%, #8bc22c 100%); }
+.band-b { position:absolute; left:0; bottom:0; width:1920px; height:24px; background:linear-gradient(90deg, #2463c8 0%, #8bc22c 100%); }
+.head { display:flex; flex-direction:column; gap:10px; }
+.eyebrow { font-size:24px; font-weight:700; letter-spacing:4px; color:#037673; }
+.title { font-size:56px; font-weight:800; line-height:1.15; letter-spacing:-1px; color:#013364; }
+.foot-l { position:absolute; left:128px; bottom:64px; width:1200px; font-size:24px; color:#7d8ca2; }
+.foot-r { position:absolute; left:1592px; bottom:64px; width:200px; font-size:24px; color:#7d8ca2; text-align:right; }
+
+.row { display:flex; gap:32px; align-items:stretch; }
+.col { flex:1; display:flex; flex-direction:column; gap:16px; }
+.stack { display:flex; flex-direction:column; gap:16px; }
+.txt { font-size:28px; line-height:1.45; }
+.txt-lg { font-size:32px; line-height:1.45; }
+.note { font-size:24px; line-height:1.45; color:#7d8ca2; }
+.ink { color:#013364; }
+
+.codebox { background:#0f233f; border-radius:20px; padding:24px 32px; display:flex; flex-direction:column; gap:10px; }
+.src { font-family:'JetBrains Mono', 'Courier New', monospace; font-size:24px; line-height:1.4; color:#e6edf5; }
+.file { font-family:'JetBrains Mono', 'Courier New', monospace; font-size:24px; line-height:1.3; color:#b9f179; }
+
+.lab-gfl { font-size:30px; font-weight:800; line-height:1.25; color:#2463c8; }
+.lab-gfm { font-size:30px; font-weight:800; line-height:1.25; color:#3aa150; }
+.lab-both { font-size:30px; font-weight:800; line-height:1.25; color:#013364; }
+
+.card { background:#e9f0f6; border-radius:20px; padding:24px 28px; display:flex; flex-direction:column; gap:8px; }
+.card-t { font-size:28px; font-weight:800; line-height:1.3; color:#013364; }
+.card-b { font-size:26px; line-height:1.45; color:#45546b; }
+.navy { background:#013364; border-radius:20px; padding:24px 28px; display:flex; flex-direction:column; gap:8px; }
+.navy-t { font-size:24px; font-weight:700; color:#b9f179; }
+.navy-b { font-size:28px; line-height:1.45; color:#ffffff; }
+.figbox { background:#ffffff; border:2px solid #dae3ec; border-radius:20px; padding:16px; display:flex; justify-content:center; align-items:center; }
+.big { font-size:88px; font-weight:800; line-height:1.05; letter-spacing:-2px; color:#013364; }
+.pill-same { font-size:24px; font-weight:700; color:#45546b; background:#e9f0f6; border-radius:999px; padding:8px 18px; }
+.pill-gfl { font-size:24px; font-weight:700; color:#ffffff; background:#2463c8; border-radius:999px; padding:8px 18px; }
+.pill-gfm { font-size:24px; font-weight:700; color:#ffffff; background:#3aa150; border-radius:999px; padding:8px 18px; }
+.tbl { font-size:28px; color:#45546b; }

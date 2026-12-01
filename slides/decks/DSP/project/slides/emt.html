@@ -1,0 +1,12 @@
+<section id="emt" data-transition="fade">
+<div class="band"></div>
+<div class="head">
+<p class="eyebrow">1 · 시뮬레이터 · EMT 알고리즘</p>
+<h2 class="title">L과 C를 컨덕턴스와 히스토리 전류원으로 바꾼다</h2>
+</div>
+<div class="figbox"><img src="/_blob/39d5878b32b56a8a8e2ebd29e4f0d6b3" alt="위: 실제 회로. 인버터 전압 e, R_L과 L, 출력 버스 v, 커패시터 C, L_g와 R_g, 계통 전원 v_g. 아래: 동반 회로. 각 가지가 컨덕턴스 G1, Gc, Gg와 병렬 히스토리 전류원 h1, hc, hg로 바뀐다" style="width:1400px;height:525px;object-fit:contain"></div>
+<p class="txt">평형 3상 3선식이라 α축과 β축이 <b class="ink">서로 독립인 같은 회로</b>다. 절점은 축마다 출력 버스 하나뿐이다</p>
+<p class="foot-l">코드로 읽는 GFL과 GFM</p>
+<p class="foot-r">5 / 21</p>
+<aside>전기회로를 푸는 방법입니다. EMT 알고리즘은 인덕터와 커패시터의 미분 방정식을 사다리꼴 적분으로 바꿉니다. 그러면 각 소자가 컨덕턴스 하나와 히스토리 전류원 하나로 바뀝니다. 이것을 동반 모델이라고 합니다. 히스토리 전류원은 직전 스텝의 전압과 전류로 계산하는 이미 아는 값입니다. 그림 위가 실제 회로이고 아래가 동반 회로입니다. 인버터 쪽 저항과 인덕터 가지는 G1과 h1, 커패시터는 Gc와 hc, 계통 쪽 가지는 Gg와 hg가 됩니다. 스텝은 1 마이크로초로 고정입니다. 이 회로는 평형 3상 3선식이라 알파 축과 베타 축이 서로 영향을 주지 않는 같은 회로 두 개가 됩니다. 그래서 절점은 축마다 출력 버스 하나이고, 절점 방정식을 푸는 일은 나눗셈 한 번입니다.</aside>
+</section>

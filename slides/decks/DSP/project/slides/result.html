@@ -1,0 +1,20 @@
+<section id="result" data-transition="fade">
+<div class="band"></div>
+<div class="head">
+<p class="eyebrow">3 · 결과와 한계 · 숫자</p>
+<h2 class="title">여섯 가지 외란, 모의 끝에서 읽은 값</h2>
+</div>
+<table class="tbl">
+<tr><th style="width:27%">외란 (t = 0.4 s)</th><th style="width:36%;color:#2463c8">GFL</th><th style="width:37%;color:#3aa150">GFM</th></tr>
+<tr><td><b>P 지령 0.5 → 1.0 pu</b></td><td>P 499.4 kW, Q −0.1 kvar</td><td>P 498.8 kW, Q −46.0 kvar</td></tr>
+<tr><td><b>계통 주파수 −0.2 Hz</b></td><td>P 249.7 kW, 그대로</td><td>P 415.9 kW, 약 +0.33 pu</td></tr>
+<tr><td><b>계통 위상 +20°</b></td><td>i1 피크 549 A (0.51 pu)</td><td>i1 피크 1083 A (1.01 pu)</td></tr>
+<tr><td><b>전압 강하 0.5 pu · 150 ms</b></td><td>i1 피크 1096 A (1.02 pu)</td><td>i1 피크 1353 A (1.26 pu)</td></tr>
+<tr><td><b>차단기 개방, 부하 0.6 pu</b></td><td>전압 0.912 pu, 주파수가 계속 내려감</td><td>전압 0.980 pu, 59.953 Hz 유지</td></tr>
+<tr><td><b>Q 지령 0 → 0.3 pu</b></td><td>Q 149.8 kvar</td><td>Q −6.5 kvar (계단 전 −23.8)</td></tr>
+</table>
+<p class="txt">GFL은 지령을 정확히 따르고 계통 변화에는 전력을 바꾸지 않는다. GFM은 계통 변화에 전력으로 답하고, 계통이 끊겨도 전압과 주파수를 유지한다</p>
+<p class="foot-l">코드로 읽는 GFL과 GFM</p>
+<p class="foot-r">20 / 21</p>
+<aside>여섯 가지 외란 전부를 숫자로 정리했습니다. 모두 네이티브 실행기를 시나리오 번호만 바꿔 돌린 결과이고, 모의 시간 1초의 끝에서 읽은 값입니다. P 지령 계단에서는 둘 다 500 kW 근처에 도달합니다. GFM의 Q가 마이너스 46 kvar인 것은 Q droop과 가상 임피던스 때문에 무효전력이 지령 0에서 벗어나기 때문입니다. 주파수 계단에서 GFM은 0.33 pu를 더 내고 GFL은 그대로입니다. 위상 점프에서 GFM의 인덕터 전류 피크는 정격의 1.01배까지 올라가고 GFL은 거의 변하지 않습니다. 전압 강하에서는 GFM의 피크가 1.26 pu로 지령 상한 1.2를 넘습니다. 차단기가 열려 부하만 남으면 GFM은 전압 0.98 pu와 59.95 Hz를 유지합니다. GFL은 전압이 부하에 따라 0.912 pu로 정해지고, PLL 주파수는 기준을 잃어 초당 약 0.3 Hz씩 내려갑니다. 모의 시간을 1초, 1.5초, 2초로 늘리면 59.78, 59.63, 59.49 Hz로 계속 내려가는 것을 확인했습니다. Q 지령 계단에서 GFL은 150 kvar를 정확히 내고, GFM은 droop이라 내부 전압이 조금 오르는 만큼만, 마이너스 23.8에서 마이너스 6.5 kvar로 움직입니다.</aside>
+</section>

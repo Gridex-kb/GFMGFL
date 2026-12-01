@@ -1,0 +1,28 @@
+<section id="emt-eq" data-transition="fade">
+<div class="band"></div>
+<div class="head">
+<p class="eyebrow">1 · 시뮬레이터 · EMT 한 스텝</p>
+<h2 class="title">한 스텝은 세 줄이다: 히스토리, 절점, 갱신</h2>
+</div>
+<div class="row">
+<div class="stack" style="flex:1;gap:24px">
+<div class="stack" style="gap:8px">
+<p class="lab-both">① 가지마다: 전류 = G × 전압 + 히스토리</p>
+<img src="/_blob/ede0af3f41d9f80e6c53356c9cf72ae8" alt="i1 = G1(e − v) + h1, h1 = G1(e′ − v′) + K1 i1′. iC = Gc v − hc, hc = Gc v′ + iC′. ig = Gg(v − vg) + hg, hg = Gg(v′ − vg′) + Kg ig′" style="width:947px;height:209px;object-fit:contain">
+</div>
+<div class="stack" style="gap:8px">
+<p class="lab-both">② 출력 버스에서 전류의 합 = 0</p>
+<img src="/_blob/d7149831e55386e38530cfb1e137f785" alt="(G1 + Gc + Gload + Gg) v = G1 e + h1 + hc + Gg vg − hg" style="width:1138px;height:70px;object-fit:contain">
+</div>
+<p class="lab-both">③ v 를 구했으면 ① 식으로 가지 전류를 갱신한다</p>
+</div>
+<div class="stack" style="width:400px">
+<div class="navy"><p class="navy-t">프라임(′)</p><p class="navy-b">직전 스텝의 값. 그래서 h 는 이미 아는 수다</p></div>
+<div class="card"><p class="card-t">절점이 하나</p><p class="card-b">행렬을 풀 필요 없이 나눗셈 한 번이다</p></div>
+<div class="card"><p class="card-t">Δt = 1 μs</p><p class="card-b">G1, Gc, Gg, K1, Kg 는 시작할 때 한 번 계산한다</p></div>
+</div>
+</div>
+<p class="foot-l">코드로 읽는 GFL과 GFM</p>
+<p class="foot-r">6 / 21</p>
+<aside>한 스텝에 하는 계산은 세 줄입니다. 칠판에는 이 순서로 씁니다. 첫째, 가지마다 전류를 컨덕턴스 곱하기 전압 더하기 히스토리로 씁니다. 인버터 쪽 가지는 i1 = G1 곱하기 e 빼기 v, 더하기 h1입니다. 프라임이 붙은 값은 직전 스텝의 값이라서 h1은 이미 아는 수입니다. 커패시터와 계통 쪽 가지도 같은 꼴입니다. 둘째, 출력 버스에서 들어오는 전류와 나가는 전류의 합이 0이라는 식을 세우면 모르는 것은 버스 전압 v 하나뿐입니다. 컨덕턴스의 합으로 나누면 v가 나옵니다. 셋째, 구한 v를 첫째 식에 넣어 가지 전류를 갱신하고, 지금 값을 다음 스텝의 프라임 값으로 남깁니다. 컨덕턴스 G1, Gc, Gg와 계수 K1, Kg는 시간 간격이 고정이라 시작할 때 한 번만 계산합니다. 차단기가 열리면 계통 쪽 가지를 빼고 같은 식을 씁니다.</aside>
+</section>

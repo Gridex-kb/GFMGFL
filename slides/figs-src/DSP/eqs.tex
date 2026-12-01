@@ -1,0 +1,21 @@
+% 코드로 읽는 GFL과 GFM: 수식
+%% E01-동반모델 size=36
+\begin{aligned}
+i_1 &= G_1\,(e - v) + h_1, & h_1 &= G_1\,(e' - v') + K_1\, i_1' \\
+i_C &= G_c\, v - h_c, & h_c &= G_c\, v' + i_C' \\
+i_g &= G_g\,(v - v_g) + h_g, & h_g &= G_g\,(v' - v_g') + K_g\, i_g'
+\end{aligned}
+%% E02-절점 size=38
+\bigl(G_1 + G_c + G_{load} + G_g\bigr)\, v \;=\; G_1 e + h_1 + h_c + G_g v_g - h_g
+%% E03-Clarke size=36
+i_\alpha = i_a,\quad i_\beta = \frac{i_a + 2 i_b}{\sqrt{3}},\qquad v_\alpha = \frac{2 v_{ab} + v_{bc}}{3},\quad v_\beta = \frac{v_{bc}}{\sqrt{3}}
+%% E04-PQ size=38
+P = \tfrac{3}{2}\,(v_d\, i_{2d} + v_q\, i_{2q}),\qquad Q = \tfrac{3}{2}\,(v_q\, i_{2d} - v_d\, i_{2q})
+%% E05-PLL size=36 color=#2463c8
+\omega = \omega_0 + \mathrm{PI}\!\left(\frac{v_q}{E_0}\right),\qquad \theta \leftarrow \theta + \omega T_s
+%% E06-droop size=36 color=#3aa150
+\omega = \omega_0 + m_p\,(P^* - P_f),\qquad \theta \leftarrow \theta + \omega T_s
+%% E07-지연각 size=38
+\theta_c = \theta + 1.5\,\omega T_s
+%% E08-듀티 size=36
+u_0 = -\tfrac{1}{2}\bigl(\max(u_a,u_b,u_c) + \min(u_a,u_b,u_c)\bigr),\qquad d_x = \tfrac{1}{2} + \frac{u_x + u_0}{V_{dc}}
