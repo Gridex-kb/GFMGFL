@@ -1140,9 +1140,10 @@
           } else { lget(fp); if (s.frameOff) { i32c(s.frameOff); emit(0x6A); } }
           return;
         case 'str': i32c(e.addr); return;
-        case 'deref': gen(e.e, true); return;
+        /* 포인터를 거치는 접근은 주소를 검사한다: 널이거나 메모리 밖이면 그 자리에서 멈춘다 */
+        case 'deref': gen(e.e, true); emit(0x10); leb(code, ctx.chk); return;
         case 'member': addrOf(e.e); if (e.off) { i32c(e.off); emit(0x6A); } return;
-        case 'arrow': gen(e.e, true); if (e.off) { i32c(e.off); emit(0x6A); } return;
+        case 'arrow': gen(e.e, true); emit(0x10); leb(code, ctx.chk); if (e.off) { i32c(e.off); emit(0x6A); } return;
       }
       fail('주소를 구할 수 없는 식입니다', e.tok);
     }
@@ -1385,13 +1386,21 @@
     }
     function fsig(ft) { return sig(ft.params.map(function (p) { return wt(p.type); }), ft.ret.kind === 'void' ? [] : [wt(ft.ret)]); }
 
-    var importSigs = IMPORTS.map(function (nm) { var b = BUILTINS[nm]; return sig(b.p.map(wt), [wt(b.r)]); });
-    prog.funcs.forEach(function (fn, i) { fn.sym.index = IMPORTS.length + i; });
-    var bodies = prog.funcs.map(function (fn) { return genFunction(fn); });
-    var funcSigs = prog.funcs.map(function (fn) { return fsig(fn.sym.type); });
-
     var memEnd = (prog.data.end + STACK_BYTES + 65535) & ~65535;
     var pages = memEnd >>> 16;
+
+    var importSigs = IMPORTS.map(function (nm) { var b = BUILTINS[nm]; return sig(b.p.map(wt), [wt(b.r)]); });
+    prog.funcs.forEach(function (fn, i) { fn.sym.index = IMPORTS.length + i; });
+    var chkIndex = IMPORTS.length + prog.funcs.length;
+    var bodies = prog.funcs.map(function (fn) { return genFunction(fn, { chk: chkIndex }); });
+    var funcSigs = prog.funcs.map(function (fn) { return fsig(fn.sym.type); });
+
+    /* 주소 검사 함수: 1024 미만(널 근처)이거나 메모리 끝을 넘으면 unreachable 로 멈춘다 */
+    var chk = [0x00, 0x20, 0x00, 0x41];
+    sleb(chk, DATA_BASE); chk.push(0x49, 0x20, 0x00, 0x41);
+    sleb(chk, memEnd - 8); chk.push(0x4B, 0x72, 0x04, 0x40, 0x00, 0x0B, 0x20, 0x00, 0x0B);
+    bodies.push(chk);
+    funcSigs.push(sig([0x7F], [0x7F]));
 
     var out = [0x00, 0x61, 0x73, 0x6D, 0x01, 0x00, 0x00, 0x00];
     function section(id, bytes) { out.push(id); leb(out, bytes.length); for (var i = 0; i < bytes.length; i++) out.push(bytes[i]); }
@@ -1412,7 +1421,7 @@
     b = [1, 0x00]; leb(b, pages);
     section(5, b);
 
-    b = [1, 0x7F, 0x01, 0x41]; sleb(b, memEnd); b.push(0x0B);
+    b = [1, 0x7F, 0x01, 0x41]; sleb(b, memEnd - 16); b.push(0x0B);      /* 스택은 메모리 끝에서 16바이트 아래부터 */
     section(6, b);
 
     var exps = [['memory', 0x02, 0]];

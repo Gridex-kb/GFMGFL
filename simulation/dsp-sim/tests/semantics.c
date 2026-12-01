@@ -34,7 +34,7 @@ int i_ucmp(int a, int b) { unsigned int x = a, y = b; return (x < y) + 2 * (x <=
 int i_logic(int a, int b) { return (a && b) + 2 * (a || b) + 4 * !a + 8 * (!a && !b) + 16 * ((a > 0 && b / (a > 0 ? a : 1) > 2) || b == 7); }
 int i_narrow(int a, int b) { char c = (char)a; unsigned char uc = (unsigned char)a; short s = (short)b; unsigned short us = (unsigned short)b; return c + uc * 3 + s * 5 + us * 7; }
 int i_narrow_ops(int a, int b) { Uint16 u = (Uint16)a; int16 s = (int16)b; u += 40000; s -= 30000; u++; s--; u <<= 1; s >>= 1; return u + s; }
-int i_incdec(int a, int b) { int x = a, y = b, r; r = x++ + ++y; r += x-- - --y; r += (x += 3) + (y -= 2); r += (x *= 2); r += (y /= (b == 0 ? 1 : 3)); r += (x %= 1000) + (y <<= 2) + (x |= 5) + (y &= 0xFFFF) + (x ^= y); return r + x + y; }
+int i_incdec(int a, int b) { int x = a, y = b, r; r = x++ + ++y; r += x-- - --y; r += (x += 3) + (y -= 2); r += (x *= 2); r += (y /= (b == 0 ? 1 : 3)); r += (x %= 1000); r += (y <<= 2); r += (x |= 5); r += (y &= 0xFFFF); r += (x ^= y); return r + x + y; }
 int i_ternary(int a, int b) { return a > b ? a - b : (a == b ? 100 : b - a); }
 int i_comma(int a, int b) { int x; x = (a++, b++, a + b); return x; }
 int i_loop(int a, int b) { int s = 0, i; for (i = 0; i < (a & 15); i++) { if (i == 3) continue; if (i == 11) break; s += i * b; } while (s > 1000) s /= 2; do { s += 1; } while (s < 5); return s; }

@@ -93,7 +93,9 @@
           if (deadline && (n & 1023) === 0 && Date.now() > deadline) { trap = '시간 제한(' + opts.timeLimitMs + ' ms)을 넘어 중단했습니다.'; break; }
         } while (P.plant_advance());
       } catch (err) {
-        trap = '실행 중 오류: ' + err.message;
+        var em = String(err && err.message);
+        trap = '실행 중 오류 (ISR #' + n + '): ' + (/unreachable|out of bounds/.test(em) ? '잘못된 포인터 또는 배열 범위를 벗어난 메모리 접근입니다 (널 포인터 포함).' :
+          /divide by zero|remainder by zero/.test(em) ? '정수를 0으로 나눴습니다.' : /call stack/.test(em) ? '함수 호출이 너무 깊습니다 (끝나지 않는 재귀?).' : em);
       }
 
       var nlog = P.plant_get(PG.LOG_N) | 0, log = {};

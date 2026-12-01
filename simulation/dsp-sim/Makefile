@@ -2,7 +2,7 @@
 #   make native   PC용 실행기 (build/sim_gfl, build/sim_gfm, build/sim_user)
 #   make wasm     브라우저용 WebAssembly (build/*.wasm)
 #   make web      단일 HTML (dist/pcs-dsp-sim.html)
-#   make test     네이티브·WebAssembly·내장 컴파일러 결과 대조
+#   make test     네이티브·WebAssembly·내장 컴파일러 결과 대조, 브라우저 동작 확인 (clang, node, playwright 필요)
 
 CC      ?= gcc
 CFLAGS  := -O2 -std=c11 -Wall -Wextra -Isrc
@@ -26,8 +26,12 @@ build/ctrl_%.wasm: src/ctrl_%.c src/dsp_rt.c src/dsp.h src/ctrl_lib.h | build
 web: wasm
 	python3 web/build.py
 
-test: native wasm
-	node tests/run_tests.mjs
+test: native wasm web
+	node tests/host_check.cjs
+	node tests/semantics.cjs
+	node tests/minic_ctrl.cjs
+	node tests/errors.cjs
+	node tests/ui_flow.cjs
 
 build:
 	mkdir -p build

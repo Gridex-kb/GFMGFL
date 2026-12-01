@@ -83,7 +83,11 @@
       try {
         var code = $('js-minic').textContent + '\n' + $('js-host').textContent + '\n' + $('js-worker').textContent;
         worker = new Worker(URL.createObjectURL(new Blob([code], { type: 'text/javascript' })));
-        worker.onmessage = function (ev) { if (busy && ev.data.id === busy.id) finish(ev.data); };
+        worker.onmessage = function (ev) {
+          if (!busy || ev.data.id !== busy.id) return;
+          if (busy.type === 'init' && !ev.data.ok) { inline = true; worker.terminate(); worker = null; }      /* 워커에서 안 되면 화면 스레드로 */
+          finish(ev.data);
+        };
         worker.onerror = function () { if (!busy || busy.type === 'init') { inline = true; worker = null; if (busy) finish({ ok: true }); } else finish({ ok: false, error: { kind: 'runtime', message: '워커에서 오류가 났습니다.' } }); };
         post({ type: 'init', plant: b64(DATA.plant), headers: { 'dsp.h': FILES['dsp.h'], 'ctrl_lib.h': FILES['ctrl_lib.h'] }, runtime: FILES['dsp_rt.c'] });
       } catch (e) { inline = true; worker = null; }
@@ -148,7 +152,7 @@
       var prim = state.res[state.tab], tEnd = state.p.T_END;
       if (!state.view) state.view = defaultView();
       state.view = [clamp(state.view[0], 0, tEnd - 1e-4), clamp(state.view[1], 1e-4, tEnd)];
-      if (state.cursor == null || state.cursor > tEnd) state.cursor = Math.min(tEnd, state.p.T_EV + 0.3);
+      if (state.cursor == null || state.cursor > tEnd) state.cursor = Math.min(tEnd, state.p.T_EV + 0.2);
       var parts = list.map(function (c) { var e = state.res[c]; return CTRL[c].name + (e.r ? ' ISR ' + fmt(e.r.n) + '회' : ' 오류'); });
       $('status').textContent = '계산 완료 · ' + parts.join(' · ') + ' · ' + Math.round(performance.now() - t0) + ' ms';
       renderResults();
@@ -178,7 +182,7 @@
     var h = '';
     function row(f) {
       var k = f[0], id = fieldId(k);
-      if (f[8] === 'seg') return '<div class="fld"><span>' + esc(f[1]) + '</span><span class="seg" data-k="' + k + '" style="grid-column:2 / 4;justify-self:end">' +
+      if (f[8] === 'seg') return '<div class="fld fld-seg"><span>' + esc(f[1]) + '</span><span class="seg" data-k="' + k + '">' +
         f[9].map(function (o) { return '<button type="button" data-v="' + o[0] + '">' + esc(o[1]) + '</button>'; }).join('') + '</span></div>';
       var num = '<input type="number" id="' + id + '" data-k="' + k + '" min="' + f[4] + '" max="' + f[5] + '" step="' + f[6] + '" inputmode="decimal">';
       var r = '<div class="fld"><label for="' + id + '">' + esc(f[1]) + '</label>' + num + '<span class="u">' + esc(f[2]) + '</span></div>';
@@ -219,45 +223,43 @@
     $('tev-lab').textContent = (+state.p.T_EV.toFixed(2)).toString();
   }
 
+  /* 좁은 단에 맞춘 세로 단선도. 선의 왼쪽은 센서, 오른쪽은 소자와 값 */
   function schematic(d, used) {
-    var p = state.p, y = 78;
-    function sen(key, shape, label) { return '<g class="sen' + (used[key] ? '' : ' off') + '" data-s="' + key + '">' + shape + label + '</g>'; }
-    var fsw = +(p.F_SW / 1e3).toFixed(1), s = '';
-    s += '<svg class="sch" viewBox="0 0 400 178" role="img" aria-label="DC 전원, 3상 브리지, 인덕터 L, 커패시터 C, 차단기, 계통 임피던스, 계통 전원이 차례로 이어진 단선도. 센서 i1, v_C, i2, v_grid, Vdc 의 위치 표시.">';
-    /* 배선 */
-    s += '<path class="w" d="M46 ' + y + 'H76M148 ' + y + 'H170M206 ' + y + 'H300M316 ' + y + 'H336M360 ' + y + 'H372"/>';
-    s += '<path class="thin" d="M155 ' + (y + 6) + 'l5 -12M159 ' + (y + 6) + 'l5 -12M163 ' + (y + 6) + 'l5 -12"/>';
+    var p = state.p, x = 96, s = '';
+    function chip(key, y, text, ct) {
+      var g = '<g class="sen' + (used[key] ? '' : ' off') + '" data-s="' + key + '">';
+      g += ct ? '<circle cx="' + x + '" cy="' + y + '" r="8"/><line x1="64" y1="' + y + '" x2="' + (x - 8) + '" y2="' + y + '"/>' : '<line x1="64" y1="' + y + '" x2="' + x + '" y2="' + y + '"/>';
+      return g + '<rect x="8" y="' + (y - 11) + '" width="56" height="22" rx="7"/><text x="36" y="' + (y + 4) + '" text-anchor="middle">' + text + '</text></g>';
+    }
+    function label(y, name, val) { return '<text class="t-ink" x="150" y="' + y + '">' + name + '</text>' + (val ? '<text class="t-val" x="150" y="' + (y + 15) + '">' + val + '</text>' : ''); }
+    s += '<svg class="sch" viewBox="0 0 300 392" role="img" aria-label="위에서 아래로 DC 전원, 3상 브리지, 인덕터 L, 커패시터 C 분기, 차단기, 계통 임피던스, 계통 전원이 이어진 단선도. 왼쪽에 센서 Vdc, i1, v_C, i2, v_grid 의 위치 표시.">';
+    s += '<path class="w" d="M' + x + ' 48V78M' + x + ' 122V142M' + x + ' 182V274M' + x + ' 296V326M' + x + ' 346V356"/>';
+    s += '<path class="thin" d="M' + (x - 6) + ' 136l12 -5M' + (x - 6) + ' 132l12 -5M' + (x - 6) + ' 128l12 -5"/>';
     /* DC 전원 */
-    s += '<rect class="blk" x="6" y="' + (y - 22) + '" width="40" height="44" rx="8"/><path class="w" d="M18 ' + (y - 5) + 'H34M21 ' + (y + 5) + 'H31"/>';
-    s += '<text class="t-ink" x="26" y="' + (y + 38) + '" text-anchor="middle">DC 전원</text><text class="t-val" x="26" y="' + (y + 51) + '" text-anchor="middle">' + fmt(p.VDC) + ' V</text>';
+    s += '<rect class="blk" x="' + (x - 22) + '" y="8" width="44" height="40" rx="8"/><path class="w" d="M' + (x - 9) + ' 23H' + (x + 9) + 'M' + (x - 5) + ' 33H' + (x + 5) + '"/>';
+    s += label(25, 'DC 전원', fmt(p.VDC) + ' V');
     /* 브리지 */
-    s += '<rect class="blk" x="76" y="' + (y - 26) + '" width="72" height="52" rx="8"/>';
-    s += '<path class="thin" d="M88 ' + (y + 12) + 'V' + (y - 2) + 'H98V' + (y + 12) + 'H106V' + (y - 2) + 'H122V' + (y + 12) + 'H128V' + (y - 2) + 'H136"/>';
-    s += '<text class="t-ink" x="112" y="' + (y - 11) + '" text-anchor="middle">3상 브리지</text>';
-    s += '<text class="t-val" x="112" y="' + (y + 40) + '" text-anchor="middle">f_sw ' + fsw + ' kHz</text>';
+    s += '<rect class="blk" x="' + (x - 30) + '" y="78" width="60" height="44" rx="8"/>';
+    s += '<path class="thin" d="M' + (x - 20) + ' 108V92H' + (x - 12) + 'V108H' + (x - 6) + 'V92H' + (x + 8) + 'V108H' + (x + 12) + 'V92H' + (x + 20) + '"/>';
+    s += label(97, '3상 브리지', 'f_sw ' + (+(p.F_SW / 1e3).toFixed(1)) + ' kHz');
     /* 인덕터 */
-    s += '<path class="w" d="M170 ' + y + 'q4.5 -14 9 0q4.5 -14 9 0q4.5 -14 9 0q4.5 -14 9 0"/>';
-    s += '<text class="t-ink" x="188" y="' + (y - 16) + '" text-anchor="middle">L</text><text class="t-val" x="188" y="' + (y + 18) + '" text-anchor="middle">' + fmt(p.L * 1e6) + ' μH</text>';
-    /* 커패시터 분기 */
-    s += '<circle cx="250" cy="' + y + '" r="3" fill="' + 'currentColor' + '" class="t-ink" style="color:var(--ink)"/>';
-    s += '<path class="w" d="M250 ' + y + 'V' + (y + 22) + 'M240 ' + (y + 22) + 'H260M240 ' + (y + 29) + 'H260M250 ' + (y + 29) + 'V' + (y + 44) + 'M243 ' + (y + 44) + 'H257"/>';
-    s += '<text class="t-ink" x="266" y="' + (y + 30) + '">C (Δ)</text><text class="t-val" x="266" y="' + (y + 43) + '">' + fmt(p.C_DELTA * 1e6) + ' μF</text>';
+    s += '<path class="w" d="M' + x + ' 142q14 5 0 10q14 5 0 10q14 5 0 10q14 5 0 10"/>';
+    s += label(159, '인덕터 L', fmt(p.L * 1e6) + ' μH');
+    /* 출력 버스와 커패시터 분기 */
+    s += '<circle cx="' + x + '" cy="228" r="3.2" style="fill:var(--ink)"/>';
+    s += '<path class="w" d="M' + x + ' 228H124M124 217V239M131 217V239M131 228H142"/>';
+    s += label(225, '커패시터 C (Δ)', fmt(p.C_DELTA * 1e6) + ' μF');
     /* 차단기 */
-    s += '<path class="w" d="M300 ' + y + 'l14 -9"/><circle cx="300" cy="' + y + '" r="2.4" class="blk"/><circle cx="316" cy="' + y + '" r="2.4" class="blk"/>';
-    s += '<text class="t-ink" x="308" y="' + (y + 18) + '" text-anchor="middle">CB</text>';
-    /* 계통 임피던스와 전원 */
-    s += '<rect class="blk" x="336" y="' + (y - 8) + '" width="24" height="16" rx="3"/><text class="t-ink" x="348" y="' + (y + 28) + '" text-anchor="middle">Zg</text>';
-    s += '<text class="t-val" x="348" y="' + (y + 41) + '" text-anchor="middle">SCR ' + (+p.SCR.toFixed(1)) + '</text>';
-    s += '<circle class="blk" cx="384" cy="' + y + '" r="12"/><path class="thin" d="M377 ' + y + 'q3.5 -8 7 0t7 0"/>';
-    s += '<text class="t-ink" x="384" y="' + (y + 56) + '" text-anchor="end">계통 ' + fmt(p.V_LL * p.VG_PU) + ' V · ' + (+p.F_GRID.toFixed(1)) + ' Hz</text>';
+    s += '<path class="w" d="M' + x + ' 296l9 -20"/><circle class="blk" cx="' + x + '" cy="274" r="2.6"/><circle class="blk" cx="' + x + '" cy="296" r="2.6"/>';
+    s += label(289, '차단기 CB');
+    /* 계통 */
+    s += '<rect class="blk" x="' + (x - 9) + '" y="326" width="18" height="20" rx="3"/>';
+    s += label(333, '계통 임피던스', 'SCR ' + (+p.SCR.toFixed(1)) + (d ? ' · ' + fmt(d.Lg * 1e6) + ' μH' : ''));
+    s += '<circle class="blk" cx="' + x + '" cy="370" r="13"/><path class="thin" d="M' + (x - 8) + ' 370q4 -9 8 0t8 0"/>';
+    s += label(367, '계통 전원', fmt(p.V_LL * p.VG_PU) + ' V · ' + (+p.F_GRID.toFixed(1)) + ' Hz');
     /* 센서 */
-    s += sen('vdc', '<line x1="61" y1="' + y + '" x2="61" y2="' + (y - 40) + '"/><rect x="42" y="' + (y - 60) + '" width="38" height="20" rx="6"/>', '<text x="61" y="' + (y - 46) + '" text-anchor="middle">Vdc</text>');
-    s += sen('i1', '<circle cx="226" cy="' + y + '" r="8"/>', '<text x="226" y="' + (y - 14) + '" text-anchor="middle">i₁</text>');
-    s += sen('vc', '<line x1="250" y1="' + y + '" x2="250" y2="' + (y - 40) + '"/><rect x="232" y="' + (y - 60) + '" width="36" height="20" rx="6"/>', '<text x="250" y="' + (y - 46) + '" text-anchor="middle">v_C</text>');
-    s += sen('i2', '<circle cx="280" cy="' + y + '" r="8"/>', '<text x="280" y="' + (y - 14) + '" text-anchor="middle">i₂</text>');
-    s += sen('vg', '<line x1="326" y1="' + y + '" x2="326" y2="' + (y - 40) + '"/><rect x="300" y="' + (y - 60) + '" width="52" height="20" rx="6"/>', '<text x="326" y="' + (y - 46) + '" text-anchor="middle">v_grid</text>');
-    s += '</svg>';
-    return s;
+    s += chip('vdc', 63, 'Vdc') + chip('i1', 202, 'i₁', true) + chip('vc', 228, 'v_C') + chip('i2', 256, 'i₂', true) + chip('vg', 311, 'v_grid');
+    return s + '</svg>';
   }
   function usedSensors() {
     var use = adcUsage(srcOf(state.tab)), u = {};
@@ -281,61 +283,64 @@
   function isrAt(r, t) { var lo = 0, hi = r.n - 1; if (hi < 0) return -1; while (lo < hi) { var m = (lo + hi + 1) >> 1; if (r.tk[m] <= t + 1e-12) lo = m; else hi = m - 1; } return lo; }
   function timing(dbl, Ts) {
     var s = '<svg class="timing" viewBox="0 0 400 112" role="img" aria-label="캐리어 삼각파 위에 ADC 샘플, ISR 계산, 비교값 반영, 전압 인가 구간을 표시한 그림">';
-    var yv = 74, yp = 26, x0 = 30, per = 100, xs = 130, ev = dbl ? 50 : 100, i, pts = [];
-    for (i = 0; i <= 7; i++) pts.push((x0 + i * 50) + ',' + (i % 2 ? yp : yv));
+    var yv = 74, yp = 26, x0 = 52, hw = 48, xs = x0 + 2 * hw, ev = dbl ? hw : 2 * hw, i, pts = [];
+    for (i = 0; i <= 7; i++) pts.push((x0 + i * hw) + ',' + (i % 2 ? yp : yv));
     s += '<rect class="isr" x="' + xs + '" y="' + (yp - 8) + '" width="' + ev + '" height="' + (yv - yp + 16) + '"/>';
     s += '<rect class="app" x="' + (xs + ev) + '" y="' + (yp - 8) + '" width="' + ev + '" height="' + (yv - yp + 16) + '"/>';
-    s += '<line class="ax" x1="' + x0 + '" y1="' + yv + '" x2="380" y2="' + yv + '"/><polyline class="car" points="' + pts.join(' ') + '"/>';
-    for (i = 0; i <= 7; i++) if (dbl || i % 2 === 0) s += '<circle class="smp" cx="' + (x0 + i * 50) + '" cy="' + (i % 2 ? yp : yv) + '" r="3.5"/>';
+    s += '<line class="ax" x1="' + x0 + '" y1="' + yv + '" x2="' + (x0 + 7 * hw) + '" y2="' + yv + '"/><polyline class="car" points="' + pts.join(' ') + '"/>';
+    for (i = 0; i <= 7; i++) if (dbl || i % 2 === 0) s += '<circle class="smp" cx="' + (x0 + i * hw) + '" cy="' + (i % 2 ? yp : yv) + '" r="3.5"/>';
     s += '<text x="' + (xs + ev / 2) + '" y="' + (yp - 12) + '" text-anchor="middle">ISR 계산</text>';
     s += '<text x="' + (xs + ev * 1.5) + '" y="' + (yp - 12) + '" text-anchor="middle">전압 인가</text>';
     s += '<text x="' + xs + '" y="' + (yv + 16) + '" text-anchor="middle">샘플</text><text x="' + (xs + ev) + '" y="' + (yv + 16) + '" text-anchor="middle">반영</text>';
     s += '<path class="arr" d="M' + xs + ' ' + (yv + 24) + 'H' + (xs + ev * 1.5) + 'M' + xs + ' ' + (yv + 20) + 'v8M' + (xs + ev * 1.5) + ' ' + (yv + 20) + 'v8"/>';
     s += '<text x="' + (xs + ev * 0.75) + '" y="' + (yv + 37) + '" text-anchor="middle">1.5 × Ts = ' + fmt(1.5 * Ts * 1e6, 1) + ' μs</text>';
-    s += '<text x="384" y="' + (yp + 4) + '" text-anchor="end">TBPRD</text><text x="384" y="' + (yv - 4) + '" text-anchor="end">0</text>';
+    s += '<text x="' + (x0 - 8) + '" y="' + (yp + 4) + '" text-anchor="end">TBPRD</text><text x="' + (x0 - 8) + '" y="' + (yv + 4) + '" text-anchor="end">0</text>';
     return s + '</svg>';
   }
   function renderInterface() {
     var e = state.res[state.tab], r = e && e.r, u = usedSensors(), h, k;
+    if (r && r.n === 0) { e = { error: true }; r = null; }
     if (!r) {
-      ['io-adc', 'io-cmd', 'io-pwm', 'io-mon'].forEach(function (id) { $(id).innerHTML = '<tr><td>' + (e && e.error ? '실행 결과가 없습니다. 오류를 고친 뒤 다시 실행하세요.' : '계산 중…') + '</td></tr>'; });
+      var msg = e && e.error ? '실행 결과가 없습니다. 오류를 고친 뒤 다시 실행하세요.' : '계산 중…';
+      ['io-adc', 'io-cmd', 'io-pwm'].forEach(function (id) { $(id).innerHTML = '<tr><td>' + msg + '</td></tr>'; });
+      $('io-mon').textContent = msg;
       $('cur-lab').textContent = ''; return;
     }
     var n = isrAt(r, state.cursor), m = r.meta;
     $('cur-lab').innerHTML = '· t = ' + r.tk[n].toFixed(6) + ' s · ISR #' + fmt(n) +
       ' <button class="btn" type="button" id="cur-prev" aria-label="이전 샘플">‹</button> <button class="btn" type="button" id="cur-next" aria-label="다음 샘플">›</button>';
     $('adc-cap').textContent = '1 LSB = ' + (m.Ifs / 2048).toFixed(2) + ' A · ' + (m.Vfs / 2048).toFixed(2) + ' V · Vdc ' + (m.Vdcfs / 4096).toFixed(2) + ' V';
-    h = '<thead><tr><th>레지스터</th><th>신호</th><th>카운트</th><th>값</th><th>' + esc(CTRL[state.tab].name) + ' 에서의 쓰임</th></tr></thead><tbody>';
+    h = '<thead><tr><th>레지스터 · 신호</th><th>카운트</th><th>값</th><th>' + esc(CTRL[state.tab].name) + ' 코드에서의 쓰임</th></tr></thead><tbody>';
     for (k = 0; k < NADC; k++) {
       var c = r.adc[n * NADC + k], a = ADC[k], val = a[2] === 'I' ? (c - 2048) / 2048 * m.Ifs : (a[2] === 'V' ? (c - 2048) / 2048 * m.Vfs : c / 4096 * m.Vdcfs);
       var use = u.use[k];
-      h += '<tr data-s="' + a[1] + '"' + (use ? '' : ' class="unused"') + '><td class="r">ADCRESULT' + k + '</td><td>' + esc(a[0]) + '</td><td class="n">' + c + '</td><td class="n">' +
-        (a[2] === 'D' ? fmt(val, 1) : (val >= 0 ? '+' : '−') + fmt(Math.abs(val), 1)) + (a[2] === 'I' ? ' A' : ' V') + '</td><td>' + (use ? esc(use) : '<span class="tag mut">읽지 않음</span>') + '</td></tr>';
+      h += '<tr data-s="' + a[1] + '"' + (use ? '' : ' class="unused"') + '><td class="r">ADCRESULT' + k + '<span class="sig">' + esc(a[0]) + '</span></td><td class="n">' + c + '</td><td class="n">' +
+        (a[2] === 'D' ? fmt(val, 1) : (val >= 0 ? '+' : '−') + fmt(Math.abs(val), 1)) + (a[2] === 'I' ? ' A' : ' V') + '</td><td class="use">' + (use ? esc(use) : '<span class="tag mut">읽지 않음</span>') + '</td></tr>';
     }
     $('io-adc').innerHTML = h + '</tbody>';
-    $('io-cmd').innerHTML = '<tbody><tr><td class="r">Cmd.P_ref</td><td>유효전력 지령</td><td class="n">' + fmt(r.pref[n] / 1e3, 1) + ' kW</td></tr>' +
-      '<tr><td class="r">Cmd.Q_ref</td><td>무효전력 지령</td><td class="n">' + fmt(r.qref[n] / 1e3, 1) + ' kvar</td></tr></tbody>';
+    $('io-cmd').innerHTML = '<tbody><tr><td class="r">Cmd.P_ref<span class="sig">유효전력 지령</span></td><td class="n">' + fmt(r.pref[n] / 1e3, 1) + ' kW</td></tr>' +
+      '<tr><td class="r">Cmd.Q_ref<span class="sig">무효전력 지령</span></td><td class="n">' + fmt(r.qref[n] / 1e3, 1) + ' kvar</td></tr></tbody>';
     var dbl = m.etsel === 3;
     $('pwm-cap').textContent = '섀도에 쓴 값, 다음 샘플 시점부터 적용';
-    h = '<thead><tr><th>레지스터</th><th>뜻</th><th>값</th><th>환산</th></tr></thead><tbody>';
-    h += '<tr><td class="r">EPwm1Regs.TBPRD</td><td>캐리어 주기</td><td class="n">' + m.tbprd + '</td><td class="n">f_sw ' + fmt(m.fsw / 1e3, 2) + ' kHz</td></tr>';
-    h += '<tr><td class="r">EPwm1Regs.ETSEL</td><td>샘플 시점</td><td class="n">' + m.etsel + '</td><td class="n">' + (dbl ? '골·정점' : '골') + ' · Ts ' + fmt(m.Tctrl * 1e6, 1) + ' μs</td></tr>';
+    h = '<thead><tr><th>레지스터 · 뜻</th><th>값</th><th>환산</th></tr></thead><tbody>';
+    h += '<tr><td class="r">EPwm1Regs.TBPRD<span class="sig">캐리어 주기</span></td><td class="n">' + m.tbprd + '</td><td class="n">f_sw ' + fmt(m.fsw / 1e3, 2) + ' kHz</td></tr>';
+    h += '<tr><td class="r">EPwm1Regs.ETSEL<span class="sig">샘플 시점: ' + (dbl ? '캐리어 골과 정점' : '캐리어 골') + '</span></td><td class="n">' + m.etsel + '</td><td class="n">Ts ' + fmt(m.Tctrl * 1e6, 1) + ' μs</td></tr>';
     ['a', 'b', 'c'].forEach(function (ph, i) {
       var v = r.cmp[n * 3 + i];
-      h += '<tr><td class="r">EPwm' + (i + 1) + 'Regs.CMPA</td><td>' + ph + '상 비교값</td><td class="n">' + v + '</td><td class="n">듀티 ' + fmt(v / m.tbprd * 100, 1) + ' %</td></tr>';
+      h += '<tr><td class="r">EPwm' + (i + 1) + 'Regs.CMPA<span class="sig">' + ph + '상 비교값</span></td><td class="n">' + v + '</td><td class="n">듀티 ' + fmt(v / m.tbprd * 100, 1) + ' %</td></tr>';
     });
     $('io-pwm').innerHTML = h + '</tbody>';
     $('tim-cap').textContent = dbl ? '주기당 2회 갱신' : '주기당 1회 갱신';
     $('timing').innerHTML = timing(dbl, m.Tctrl);
-    h = '<tbody>';
+    h = '';
     MON.forEach(function (d, i) {
       var v = r.mon[n * NMON + i], txt;
       if (d[0] === 'lim') txt = v >= 3 ? '전류·전압 제한' : (v >= 2 ? '전압(변조) 포화' : (v >= 1 ? '전류 제한 중' : '제한 없음'));
       else txt = fmt(v * d[4], d[3]) + ' ' + d[2];
-      h += '<tr><td class="r">Mon.' + d[0] + '</td><td>' + esc(d[1]) + '</td><td class="n">' + txt + '</td></tr>';
+      h += '<div class="mon"><span class="r">' + d[0] + '<span class="sig">' + esc(d[1]) + '</span></span><span class="n">' + txt + '</span></div>';
     });
-    for (k = 0; k < 4; k++) { var uv = r.mon[n * NMON + 12 + k]; if (uv !== 0) h += '<tr><td class="r">Mon.user[' + k + ']</td><td>사용자 채널</td><td class="n">' + (+uv.toPrecision(6)) + '</td></tr>'; }
-    $('io-mon').innerHTML = h + '</tbody>';
+    for (k = 0; k < 4; k++) { var uv = r.mon[n * NMON + 12 + k]; if (uv !== 0) h += '<div class="mon"><span class="r">user[' + k + ']<span class="sig">사용자 채널</span></span><span class="n">' + (+uv.toPrecision(6)) + '</span></div>'; }
+    $('io-mon').innerHTML = h;
   }
   function stepCursor(d) {
     var e = state.res[state.tab]; if (!e || !e.r) return;
@@ -388,6 +393,10 @@
       var diff = state.tab !== 'user' && stageDiffers(s.n);
       return '<button class="stg' + (diff ? ' diff' : '') + '" type="button" data-line="' + s.line + '" title="' + esc(s.desc || s.title) + '"><b>' + s.n + '</b>' + esc(s.title) + '</button>';
     }).join('');
+    renderCodeFoot();
+  }
+  function renderCodeFoot() {
+    var main = CTRL[state.tab].file, file = state.file || main, src = (state.tab === 'user' && file === main) ? $('editor').value : FILES[file];
     var e = state.res[state.tab], notes = { 'ctrl_lib.h': '두 제어기가 함께 쓰는 PI와 보조 함수', 'dsp.h': '레지스터와 인터페이스 정의', 'dsp_rt.c': '레지스터 실체. 모든 제어기에 함께 컴파일됩니다', 'plant.c': '전력회로·PWM·ADC 모델. 미리 컴파일해 둔 WebAssembly로 실행됩니다' };
     var foot = file + ' · ' + src.split('\n').length + '줄';
     if (file === main) {
@@ -536,7 +545,7 @@
   }
   function drawPlots() {
     if (!state.view) return;
-    var t0 = state.view[0], t1 = state.view[1], list = shown().filter(function (c) { return state.res[c] && state.res[c].r; });
+    var t0 = state.view[0], t1 = state.view[1], list = shown().filter(function (c) { return state.res[c] && state.res[c].r && state.res[c].r.n > 0; });
     var ink = css('--ink'), body = css('--body'), grid = css('--grid'), ref = css('--ref'), errc = css('--error'), mono = css('--mono') || 'monospace';
     document.querySelectorAll('#views .chip').forEach(function (b) { b.setAttribute('aria-pressed', 'false'); });
     PLOTS.forEach(function (p) {
@@ -544,6 +553,7 @@
       p.geom = { pw: pw, ph: ph, W: s.W, H: s.H };
       p.series = [];
       g.font = '11px ' + mono; g.textBaseline = 'middle';
+      if (prim && prim.n === 0) prim = null;
       if (!prim) { g.fillStyle = body; g.textAlign = 'center'; g.fillText(state.res[state.tab] && state.res[state.tab].error ? '실행 결과가 없습니다' : '계산 중…', X0 + pw / 2, PAD.t + ph / 2); return; }
       var Tsw = 1 / prim.meta.fsw, pwmOk = p.pwm && (t1 - t0) <= 80 * Tsw;
       if (p.pwm) {
@@ -567,12 +577,14 @@
         if (p.id === 'f' && hi - lo < 0.02) { lo -= 0.01; hi += 0.01; }
       }
       p.series = series;
-      var ax = nice(lo, hi, 4), Y = function (v) { return PAD.t + (1 - (v - ax.lo) / (ax.hi - ax.lo)) * ph; }, X = function (t) { return X0 + (t - t0) / (t1 - t0) * pw; };
+      var ax = p.pwm ? { lo: -0.22 * hi, hi: 1.06 * hi, step: hi / 2, fixed: [0, hi / 2, hi] } : nice(lo, hi, 4), Y = function (v) { return PAD.t + (1 - (v - ax.lo) / (ax.hi - ax.lo)) * ph; }, X = function (t) { return X0 + (t - t0) / (t1 - t0) * pw; };
       p.ax = ax;
       /* 격자와 눈금 */
       g.strokeStyle = grid; g.lineWidth = 1; g.fillStyle = body; g.textAlign = 'right';
-      for (var v = ax.lo; v <= ax.hi + ax.step * 0.01; v += ax.step) { var yy = Math.round(Y(v)) + 0.5; g.beginPath(); g.moveTo(X0, yy); g.lineTo(X0 + pw, yy); g.stroke(); g.fillText(tickText(v, ax.step), X0 - 6, yy); }
-      var span = t1 - t0, ts = [1, 2, 5].map(function (m) { return m * Math.pow(10, Math.floor(Math.log10(span / 5))); }).filter(function (x) { return span / x <= 7; })[0] || span / 5;
+      var yt = ax.fixed || [], v;
+      if (!ax.fixed) for (v = ax.lo; v <= ax.hi + ax.step * 0.01; v += ax.step) yt.push(v);
+      yt.forEach(function (v) { var yy = Math.round(Y(v)) + 0.5; g.beginPath(); g.moveTo(X0, yy); g.lineTo(X0 + pw, yy); g.stroke(); g.fillText(ax.fixed ? String(Math.round(v)) : tickText(v, ax.step), X0 - 6, yy); });
+      var span = t1 - t0, ts = [1, 2, 5, 10, 20, 50].map(function (m) { return m * Math.pow(10, Math.floor(Math.log10(span / 8))); }).filter(function (x) { return span / x <= Math.max(2, Math.min(7, Math.floor(pw / 80))); })[0] || span / 2;
       var ms = span < 0.05, nt = 0;
       g.textBaseline = 'top';
       for (var tt = Math.ceil(t0 / ts - 1e-9) * ts; tt <= t1 + ts * 1e-6; tt += ts, nt++) {
@@ -585,7 +597,7 @@
       /* 외란 시각 */
       if (state.p.SCENARIO !== 0 && state.p.T_EV >= t0 && state.p.T_EV <= t1) {
         var xe = Math.round(X(state.p.T_EV)) + 0.5; g.strokeStyle = ref; g.setLineDash([3, 3]); g.beginPath(); g.moveTo(xe, PAD.t); g.lineTo(xe, PAD.t + ph); g.stroke(); g.setLineDash([]);
-        if (p.id === 'i1') { g.fillStyle = body; g.textAlign = xe > X0 + pw - 40 ? 'right' : 'left'; g.fillText('외란', xe + (xe > X0 + pw - 40 ? -4 : 4), PAD.t + 7); }
+        if (p.id === 'i1' && pw > 420) { g.fillStyle = body; g.textAlign = xe > X0 + pw - 40 ? 'right' : 'left'; g.fillText('외란', xe + (xe > X0 + pw - 40 ? -4 : 4), PAD.t + 7); }
       }
       g.save(); g.beginPath(); g.rect(X0, PAD.t, pw, ph); g.clip();
       if (p.pwm) drawPwm(g, prim, t0, t1, X, Y, X0, pw, ph, ref, css(CTRL[list[0]].color));
@@ -597,7 +609,7 @@
           [im, -im].forEach(function (lv, k) {
             if (lv > ax.hi || lv < ax.lo) return;
             g.strokeStyle = errc; g.setLineDash([6, 4]); g.lineWidth = 1.25; g.beginPath(); g.moveTo(X0, Y(lv)); g.lineTo(X0 + pw, Y(lv)); g.stroke(); g.setLineDash([]);
-            if (k === 0) { g.fillStyle = body; g.textAlign = 'right'; g.fillText('전류 지령 상한 ±' + fmt(im) + ' A', X0 + pw - 6, Y(lv) + 9); }
+            if (k === 0) { g.fillStyle = body; g.textAlign = 'right'; g.fillText('전류 지령 상한 ±' + fmt(im) + ' A', X0 + pw - 6, Y(lv) - 8 > PAD.t + 6 ? Y(lv) - 8 : Y(lv) + 9); }
           });
         }
         for (var q = series.length - 1; q >= 0; q--) drawBinned(g, series[q].b, X0, Y, css(CTRL[series[q].c].color), null, 2);
@@ -639,6 +651,7 @@
     PLOTS.forEach(function (p) {
       if (!p.over) return;
       var s = setup(p.over), g = s.g, X = function (t) { return PAD.l + (t - t0) / (t1 - t0) * s.pw; };
+      if (p.pwm && !p.ax) { $('rd-' + p.id).textContent = ''; return; }
       if (drag) { g.fillStyle = ref; g.globalAlpha = 0.18; g.fillRect(X(Math.min(drag.t0, drag.t1)), PAD.t, Math.abs(X(drag.t1) - X(drag.t0)), s.ph); g.globalAlpha = 1; }
       if (state.cursor != null && state.cursor >= t0 && state.cursor <= t1) { var xc = Math.round(X(state.cursor)) + 0.5; g.strokeStyle = ink; g.lineWidth = 1.5; g.beginPath(); g.moveTo(xc, PAD.t); g.lineTo(xc, PAD.t + s.ph); g.stroke(); }
       var t = state.hover;
@@ -650,13 +663,13 @@
         parts.push('<i style="background:var(' + CTRL[sr.c].color + ')"></i>' + esc(CTRL[sr.c].name) + ' ' + fmt(v, p.dec));
         if (p.over && t != null && p.ax) { var y = PAD.t + (1 - (v - p.ax.lo) / (p.ax.hi - p.ax.lo)) * s.ph; g.fillStyle = css(CTRL[sr.c].color); g.strokeStyle = css('--chart'); g.lineWidth = 2; g.beginPath(); g.arc(X(rt), y, 4, 0, 6.2832); g.fill(); g.stroke(); }
       });
-      if (p.pwm) { var e = state.res[shown()[0]]; if (e && e.r && p.ax) { var n = isrAt(e.r, rt); parts.push('적용 중 CMPA ' + e.r.cmp[Math.max(0, n - 1) * 3] + ' / ' + e.r.meta.tbprd); } }
+      if (p.pwm) { var e = state.res[shown()[0]]; if (e && e.r && p.ax) { var n = isrAt(e.r, rt); parts.push(' · 적용 중인 CMPA ' + e.r.cmp[Math.max(0, n - 1) * 3] + ' / TBPRD ' + e.r.meta.tbprd); } }
       rd.innerHTML = parts.length ? 't ' + (t1 - t0 < 0.05 ? (rt * 1e3).toFixed(4) + ' ms' : rt.toFixed(4) + ' s') + parts.join('') : '';
     });
   }
   function renderSummary() {
     var list = shown(), names = { ok: ['안정', 'pos'], ilimit: ['전류 제한 중', 'err'], vsat: ['전압 포화', 'err'], unstable: ['불안정', 'err'], diverged: ['발산', 'err'], error: ['오류', 'err'] };
-    function cell(c, f) { var e = state.res[c]; if (!e) return '…'; if (e.error) return f === 0 ? '<span class="tag err">' + (e.error.kind === 'compile' ? '컴파일 오류' : '실행 오류') + '</span>' : '—'; return f(e); }
+    function cell(c, f) { var e = state.res[c]; if (!e) return '…'; if (e.r && e.r.n === 0) return f === 0 ? '<span class="tag err">실행 오류</span>' : '—'; if (e.error) return f === 0 ? '<span class="tag err">' + (e.error.kind === 'compile' ? '컴파일 오류' : '실행 오류') + '</span>' : '—'; return f(e); }
     var rows = [
       ['상태', 0, function (e) { var n = names[e.sum.status] || names.error; return '<span class="tag ' + n[1] + '">' + n[0] + '</span>'; }],
       ['외란 뒤 i₁ 피크', 1, function (e) { var lim = state.p.I_MAX_PU; return fmt(e.sum.peak) + ' A (' + fmt(e.sum.peakPu, 2) + ' pu)' + (e.sum.peakPu > lim * 1.02 ? ' · 지령 상한 넘음' : ''); }],
@@ -667,12 +680,12 @@
       ['출력 전류 i₂ 왜곡률', 1, function (e) { return isFinite(e.thd) ? fmt(e.thd * 100, 2) + ' %' : '—'; }]
     ];
     var h = '<thead><tr><th>모의 끝(t = ' + (+state.p.T_END.toFixed(2)) + ' s) 기준</th>' + list.map(function (c) { return '<th><i class="dot" style="background:var(' + CTRL[c].color + ')"></i> ' + esc(CTRL[c].name) + '</th>'; }).join('') + '</tr></thead><tbody>';
-    rows.forEach(function (rw) { h += '<tr><td>' + rw[0] + '</td>' + list.map(function (c) { return '<td' + (rw[1] ? ' class="num"' : '') + '>' + (rw[1] ? cell(c, rw[2]) : (state.res[c] && state.res[c].error ? cell(c, 0) : cell(c, rw[2]))) + '</td>'; }).join('') + '</tr>'; });
+    rows.forEach(function (rw) { h += '<tr><td>' + rw[0] + '</td>' + list.map(function (c) { return '<td' + (rw[1] ? ' class="num"' : '') + '>' + (rw[1] ? cell(c, rw[2]) : (state.res[c] && (state.res[c].error || (state.res[c].r && state.res[c].r.n === 0)) ? cell(c, 0) : cell(c, rw[2]))) + '</td>'; }).join('') + '</tr>'; });
     $('sum').innerHTML = h + '</tbody>';
     $('legend').innerHTML = list.map(function (c) { return '<span><i class="sw" style="border-color:var(' + CTRL[c].color + ')"></i>' + esc(CTRL[c].name) + '</span>'; }).join('') +
       '<span><i class="sw dash" style="border-color:var(--ref)"></i>지령 · 계통 · 캐리어</span><span><i class="sw dash" style="border-color:var(--error)"></i>전류 지령 상한</span><span><i class="sw" style="border-color:var(--ink);border-top-width:1.5px"></i>커서</span>';
   }
-  function renderResults() { renderInterface(); renderSummary(); renderCode(); drawPlots(); }
+  function renderResults() { renderInterface(); renderSummary(); renderCodeFoot(); drawPlots(); }
 
   /* ════════ 이벤트 ════════ */
   function bind() {
@@ -733,9 +746,10 @@
   }
 
   /* ════════ 시작 ════════ */
-  if (typeof WebAssembly !== 'object') {
+  try { new WebAssembly.Module(b64(DATA.plant)); }
+  catch (e) {
     $('banner').hidden = false;
-    $('banner').textContent = '이 브라우저 환경에서는 WebAssembly를 쓸 수 없어 모의를 실행하지 못합니다. 코드와 설명은 그대로 볼 수 있습니다.';
+    $('banner').textContent = '이 화면에서는 WebAssembly 실행이 막혀 있어 모의를 돌리지 못합니다 (' + String((e && e.message) || e) + '). 코드와 설명은 그대로 볼 수 있습니다. 파일을 내려받아 브라우저에서 직접 열면 실행됩니다.';
   }
   var saved = store('pcs-dsp-sim:tab');
   if (saved && CTRL[saved]) { state.tab = saved; if (state.cmp === saved) state.cmp = saved === 'gfm' ? 'gfl' : 'gfm'; }

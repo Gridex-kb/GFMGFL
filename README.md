@@ -26,6 +26,7 @@
 | 3상 컨버터부터 차근차근 배우고 싶다 | [plans/3상컨버터부터-GFM-GFL-설명계획](plans/3상컨버터부터-GFM-GFL-설명계획.md) (Obsidian으로 열기 권장) |
 | 발표용으로 한 번에 보고 싶다 | [slides/gfm-gfl-slides.html](slides/gfm-gfl-slides.html) (브라우저로 열기) |
 | GFM과 GFL이 실제로 어떻게 다르게 움직이는지 보고 싶다 | [simulation/emt](simulation/emt/README.md) EMT 시뮬레이션 |
+| DSP 코드가 측정에서 PWM까지 어떻게 도는지 직접 돌려 보고 싶다 | [simulation/dsp-sim](simulation/dsp-sim/README.md) PCS DSP 시뮬레이터 (브라우저로 [dist/pcs-dsp-sim.html](simulation/dsp-sim/dist/pcs-dsp-sim.html) 열기) |
 
 ---
 
