@@ -30,6 +30,7 @@
         out.result = r;
         ['tk', 'adc', 'cmp', 'mon', 'pref', 'qref'].forEach(function (k) { transfer.push(r[k].buffer); });
         for (var k in r.log) transfer.push(r.log[k].buffer);
+        for (var c in r.cap) transfer.push(r.cap[c].buffer);
       }
     } catch (e) {
       out.error = {

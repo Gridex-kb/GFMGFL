@@ -32,6 +32,7 @@ def main():
         "/*@@HOST@@*/": read(WEB / "host.js"),
         "/*@@WORKER@@*/": read(WEB / "worker.js"),
         "/*@@APP@@*/": read(WEB / "app.js"),
+        "/*@@SCOPE@@*/": read(WEB / "scope.js"),
     }
     for key, text in parts.items():
         if key != "/*@@DATA@@*/" and "</script" in text.lower():

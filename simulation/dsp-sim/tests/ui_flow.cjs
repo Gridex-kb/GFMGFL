@@ -76,6 +76,24 @@ let bad = 0; const check = (name, ok, info) => { console.log((ok ? 'ok   ' : 'FA
   const cur1 = await p.textContent('#cur-lab'); await p.click('#cur-next'); const cur2 = await p.textContent('#cur-lab');
   check('커서와 샘플 이동', cur1 !== cur2 && /ISR #/.test(cur2), cur2.replace(/\s+/g, ' ').trim());
   check('PWM 그림 판독값', (await p.textContent('#rd-pwm')).includes('CMPA'), await p.textContent('#rd-pwm'));
+  // 오실로스코프 창
+  const [pop] = await Promise.all([p.context().waitForEvent('page'), p.click('#open-scope')]);
+  await pop.waitForTimeout(500);
+  let foot = (await pop.textContent('#sc-foot')).replace(/\s+/g, ' ');
+  check('오실로스코프 새 창: 16스텝에 한 번', foot.includes('16스텝') && foot.includes('16 μs') && foot.includes('62,500점/s'), foot.slice(0, 60));
+  const decs = await pop.locator('#sc-dec button').allTextContents();
+  check('가져오기 간격 1/16 … 1/1024, 2배씩', decs.join(' ') === '1/16 1/32 1/64 1/128 1/256 1/512 1/1024', decs.join(' '));
+  await pop.click('#sc-dec button[data-d="1024"]'); await pop.waitForTimeout(200);
+  foot = (await pop.textContent('#sc-foot')).replace(/\s+/g, ' ');
+  check('1024스텝에 한 번', foot.includes('1024스텝') && foot.includes('1.024 ms') && foot.includes('977점/s'), foot.slice(0, 60));
+  await pop.uncheck('#sc-on-cmp'); await pop.check('#sc-on-f'); await pop.waitForTimeout(200);
+  await p.click('#tab-gfm'); await done(); await pop.waitForTimeout(300);
+  check('탭을 바꾸면 스코프도 따라온다', (await pop.textContent('#sc-name')).includes('GFM'), await pop.textContent('#sc-name'));
+  await pop.close();
+  await p.evaluate(() => { window.open = () => null; }); await p.click('#open-scope'); await p.waitForTimeout(300);
+  check('새 창이 막히면 화면 위 창으로', (await p.locator('.sc-float').count()) === 1 && (await p.textContent('.sc-float #sc-foot')).includes('1024스텝'));
+  await p.click('.sc-float .sc-bar button');
+  check('화면 위 창 닫기', (await p.locator('.sc-float').count()) === 0);
   check('가로 스크롤 없음', !(await p.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth)));
   check('콘솔 오류 없음', errs.length === 0, errs.join(' ; '));
   await b.close(); process.exit(bad ? 1 : 0);

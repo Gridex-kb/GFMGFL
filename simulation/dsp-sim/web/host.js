@@ -13,8 +13,9 @@
     LOAD_PU: 11, T_END: 12, T_EV: 13, SCENARIO: 14, P0_PU: 15, P1_PU: 16, Q1_PU: 17, DF_HZ: 18, DPH_DEG: 19,
     SAG_PU: 20, SAG_S: 21, DEADTIME: 22, F_SW: 23, DOUBLE_UPDATE: 24, I_MAX_PU: 25 };
   var PG = { TIME: 100, T_CTRL: 101, F_SW: 102, LG: 103, RG: 104, I_FS: 105, V_FS: 106, VDC_FS: 107, E0: 108, I_PK: 109,
-    LOG_N: 110, LOG_DT: 111, P_REF: 112, Q_REF: 113, BRK: 114, F_RES: 115, FG: 116, C_EQ: 117, ZB: 118, EMT_DT: 119 };
+    LOG_N: 110, LOG_DT: 111, P_REF: 112, Q_REF: 113, BRK: 114, F_RES: 115, FG: 116, C_EQ: 117, ZB: 118, EMT_DT: 119, CAP_N: 120, CAP_DT: 121 };
   var LOG_NAMES = ['i1al', 'i1be', 'vcal', 'vcbe', 'i2al', 'i2be', 'vgal', 'vgbe', 'vial', 'vibe'];
+  var CAP_NAMES = ['i1al', 'i1be', 'vcal', 'vcbe', 'i2al', 'i2be'];
   var N_ADC = 9, N_MON = 16;
 
   var DEFAULTS = { S_RATED: 500e3, V_LL: 380, F_NOM: 60, VDC: 750, L: 160e-6, RL: 2e-3, C_DELTA: 40e-6, SCR: 5, XR: 10,
@@ -101,11 +102,16 @@
       var nlog = P.plant_get(PG.LOG_N) | 0, log = {};
       for (k = 0; k < LOG_NAMES.length; k++)
         log[LOG_NAMES[k]] = new Float32Array(P.memory.buffer, P.plant_log(k), nlog).slice();
+      /* 스코프 캡처: 회로 연산 16스텝에 한 번 */
+      var ncap = P.plant_get(PG.CAP_N) | 0, cap = {};
+      for (k = 0; k < CAP_NAMES.length; k++)
+        cap[CAP_NAMES[k]] = new Float32Array(P.memory.buffer, P.plant_cap(k), ncap).slice();
 
       return {
         n: n, tk: tk.subarray(0, n), adc: adc.subarray(0, n * N_ADC), cmp: cmp.subarray(0, n * 3),
         mon: mon.subarray(0, n * N_MON), pref: pref.subarray(0, n), qref: qref.subarray(0, n),
         nlog: nlog, logDt: P.plant_get(PG.LOG_DT), log: log, trap: trap, tStop: P.plant_get(PG.TIME),
+        ncap: ncap, capDt: P.plant_get(PG.CAP_DT), cap: cap,
         meta: {
           params: p, tbprd: tbprd, etsel: etsel, fsw: P.plant_get(PG.F_SW), Tctrl: Tctrl,
           Ifs: P.plant_get(PG.I_FS), Vfs: P.plant_get(PG.V_FS), Vdcfs: P.plant_get(PG.VDC_FS),

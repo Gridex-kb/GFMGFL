@@ -55,7 +55,9 @@ enum {
     PG_FG,              /* 현재 계통 주파수 [Hz] */
     PG_C_EQ,            /* Y 등가 커패시턴스 [F] */
     PG_ZB,              /* 기준 임피던스 [Ω] */
-    PG_EMT_DT           /* 전기회로 연산 주기 [s] */
+    PG_EMT_DT,          /* 전기회로 연산 주기 [s] */
+    PG_CAP_N,           /* 스코프 캡처 샘플 수 */
+    PG_CAP_DT           /* 스코프 캡처 간격 [s] */
 };
 
 /* 고속 로그 채널 (모두 αβ, 진폭 불변) */
@@ -68,6 +70,12 @@ enum {
     LOG_CH
 };
 #define LOG_MAX 400000
+
+/* 스코프 캡처: 전기회로 연산 CAP_DEC 스텝에 한 번, 회로의 실제 값을 남긴다.
+ * 화면의 오실로스코프는 이것을 다시 2배씩 건너뛰어 16…1024스텝에 한 번으로 본다. */
+enum { CAP_I1_AL = 0, CAP_I1_BE, CAP_VC_AL, CAP_VC_BE, CAP_I2_AL, CAP_I2_BE, CAP_CH };
+#define CAP_DEC 16
+#define CAP_MAX 131072
 
 /* 제어기와 주고받는 레지스터 사본 */
 struct PLANT_IO {
@@ -85,5 +93,6 @@ int     plant_start(void);      /* TBPRD·ETSEL 반영, t = 0 샘플. 0이 아�
 int     plant_advance(void);    /* 제어 주기 하나 진행 후 ADC 샘플. 끝나면 0 */
 struct PLANT_IO *plant_io(void);
 float  *plant_log(int ch);
+float  *plant_cap(int ch);
 
 #endif

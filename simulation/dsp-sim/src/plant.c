@@ -79,11 +79,12 @@ static struct {
     int    brk, ev_done, down;
     double duty[3];                 /* 비교값으로 정해진 듀티 */
     double eff[3];                  /* 데드타임까지 반영한, 지금 반 주기의 유효 듀티 */
-    int    nlog;
+    int    nlog, ncap;
 } S;
 
 static struct PLANT_IO io;
 static float logbuf[LOG_CH][LOG_MAX];
+static float capbuf[CAP_CH][CAP_MAX];
 
 /* ───────── EMT: 한 축, 한 스텝 ─────────
  *   인버터 측 가지  L di1/dt + RL·i1 = e − v      →  i1 = G1·(e − v) + h1
@@ -264,6 +265,15 @@ static int emt_step(void)
         logbuf[LOG_VI_AL][n] = (float)vial;    logbuf[LOG_VI_BE][n] = (float)vibe;
     }
 
+    /* 스코프 캡처: 16스텝에 한 번 */
+    if (S.nstep % CAP_DEC == 0 && S.ncap < CAP_MAX) {
+        int n = S.ncap++;
+        capbuf[CAP_I1_AL][n] = (float)S.a.i1;  capbuf[CAP_I1_BE][n] = (float)S.b.i1;
+        capbuf[CAP_VC_AL][n] = (float)S.a.v;   capbuf[CAP_VC_BE][n] = (float)S.b.v;
+        capbuf[CAP_I2_AL][n] = (float)(D.Gload * S.a.v + (S.brk ? S.a.ig : 0.0));
+        capbuf[CAP_I2_BE][n] = (float)(D.Gload * S.b.v + (S.brk ? S.b.ig : 0.0));
+    }
+
     /* 3) EMT: 스텝 끝 시점의 전원 값으로 절점 방정식을 푼다 */
     S.thg += S.wg * EMT_DT_S;
     vgal = S.Vg * cos(S.thg);
@@ -296,6 +306,8 @@ API(plant_set) void plant_set(int id, double v)
 API(plant_io) struct PLANT_IO *plant_io(void) { return &io; }
 
 API(plant_log) float *plant_log(int ch) { return logbuf[(ch >= 0 && ch < LOG_CH) ? ch : 0]; }
+
+API(plant_cap) float *plant_cap(int ch) { return capbuf[(ch >= 0 && ch < CAP_CH) ? ch : 0]; }
 
 static double ceil_to(double x, double step) { return CEIL(x / step) * step; }
 
@@ -336,7 +348,7 @@ API(plant_reset) void plant_reset(void)
     D.Vdcfs = ceil_to(1.5 * par[PP_VDC], 100.0);
 
     /* 초기 상태: 커패시터는 계통 전압으로 충전, 계통 전류 0 */
-    S.t = 0.0;  S.tick = 0.0;  S.nstep = 0;  S.nlog = 0;
+    S.t = 0.0;  S.tick = 0.0;  S.nstep = 0;  S.nlog = 0;  S.ncap = 0;
     S.brk = 1;  S.ev_done = 0;  S.down = 0;  S.half_start = 0.0;
     S.thg = 0.0;  S.Vg = D.Vg0;  S.wg = D.wg0;
     S.a.v = D.Vg0;              S.b.v = 0.0;
@@ -414,6 +426,8 @@ API(plant_get) double plant_get(int id)
     case PG_C_EQ:   return D.Ceq;
     case PG_ZB:     return D.Zb;
     case PG_EMT_DT: return EMT_DT_S;
+    case PG_CAP_N:  return (double)S.ncap;
+    case PG_CAP_DT: return EMT_DT_S * CAP_DEC;
     }
     if (id >= 0 && id < PP_COUNT) return par[id];
     return 0.0;

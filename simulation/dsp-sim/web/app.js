@@ -43,6 +43,7 @@
   };
   state.userRun = state.userSrc;
   var sim = null, runSeq = 0, timer = null;
+  var PCS = self.PCS = { state: state, CTRL: CTRL, fmt: fmt, esc: esc, NMON: NMON, NADC: NADC, onResults: [], onCursor: [] };
 
   /* ════════ 소스 분석: 단계 표시, ADC 용도 ════════ */
   function stripComments(s) { return s.replace(/\/\*[\s\S]*?\*\//g, ' ').replace(/\/\/.*$/gm, ' '); }
@@ -649,6 +650,7 @@
     g.fillText('a상 상단 스위치 ON', X0 + 6, yg - 9);
   }
   function drawOverlays(drag) {
+    PCS.onCursor.forEach(function (f) { f(); });
     if (!state.view) return;
     var t0 = state.view[0], t1 = state.view[1], ink = css('--ink'), ref = css('--ref');
     PLOTS.forEach(function (p) {
@@ -688,7 +690,8 @@
     $('legend').innerHTML = list.map(function (c) { return '<span><i class="sw" style="border-color:var(' + CTRL[c].color + ')"></i>' + esc(CTRL[c].name) + '</span>'; }).join('') +
       '<span><i class="sw dash" style="border-color:var(--ref)"></i>지령 · 계통 · 캐리어</span><span><i class="sw dash" style="border-color:var(--error)"></i>전류 지령 상한</span><span><i class="sw" style="border-color:var(--ink);border-top-width:1.5px"></i>커서</span>';
   }
-  function renderResults() { renderInterface(); renderSummary(); renderCodeFoot(); drawPlots(); }
+  function renderResults() { renderInterface(); renderSummary(); renderCodeFoot(); drawPlots(); PCS.onResults.forEach(function (f) { f(); }); }
+  PCS.setCursor = function (t) { state.cursor = t; renderInterface(); drawOverlays(); };
 
   /* ════════ 이벤트 ════════ */
   function bind() {
