@@ -1,0 +1,22 @@
+<section id="s10" data-transition="fade">
+<div class="band"></div>
+<div class="head">
+<p class="eyebrow">2 · ISR 11단계 · [10] [11] 두 제어 공통</p>
+<h2 class="title">[10] [11] 전압을 듀티로, 듀티를 비교 레지스터로</h2>
+</div>
+<div class="row">
+<div class="codebox" style="width:1180px">
+<p class="file">ctrl_gfl.c = ctrl_gfm.c · epwm1_isr()</p>
+<p class="src"><span style="color:#8fa6c4">/* [10] 변조: 3상 전압 + 영상분 주입(min-max) → 듀티 */</span><br>float32 ua = ual;<br>float32 ub = -0.5f * ual + SQRT3_2 * ube;<br>float32 uc = -0.5f * ual - SQRT3_2 * ube;<br>float32 u0 = -0.5f * (fmaxf(ua, fmaxf(ub, uc)) + fminf(ua, fminf(ub, uc)));<br>float32 da = clamp01(0.5f + (ua + u0) / vdc);<br><span style="color:#8fa6c4">… db, dc 도 같은 식</span><br><span style="color:#8fa6c4">/* [11] 비교 레지스터 기록: 섀도에 쓰고, 다음 캐리어 골(정점)에서 반영된다 */</span><br>float32 prd = (float32)EPwm1Regs.TBPRD;<br>EPwm1Regs.CMPA = (Uint16)(da * prd + 0.5f);<br>EPwm2Regs.CMPA = (Uint16)(db * prd + 0.5f);<br>EPwm3Regs.CMPA = (Uint16)(dc * prd + 0.5f);</p>
+</div>
+<div class="col">
+<p class="pill-same" style="align-self:flex-start">두 파일이 같은 코드</p>
+<div class="card"><p class="card-t">영상분 u0</p><p class="card-b">세 상에 같은 값을 더해 선형 범위를 Vdc/√3 까지 쓴다</p></div>
+<div class="card"><p class="card-t">TBPRD 3125</p><p class="card-b">16 kHz일 때의 값. 듀티 0.5면 CMPA 1563</p></div>
+<div class="navy"><p class="navy-t">ISR의 출력</p><p class="navy-b">세 개의 16비트 수. 플랜트가 받는 것은 이것뿐이다</p></div>
+</div>
+</div>
+<p class="foot-l">코드로 읽는 GFL과 GFM</p>
+<p class="foot-r">18 / 21</p>
+<aside>마지막 두 단계도 같은 코드입니다. 10단계는 변조입니다. 알파 베타 전압을 세 상 전압으로 펴고, 세 상의 최댓값과 최솟값의 평균을 빼는 영상분 u0를 더합니다. 3선식에서는 세 상에 같은 값을 더해도 선간전압이 바뀌지 않으므로, 이렇게 하면 선형으로 낼 수 있는 상전압 피크가 Vdc의 절반에서 Vdc 나누기 루트 3까지 늘어납니다. 공간벡터 변조와 같은 범위입니다. 그 값을 Vdc로 나누고 0.5를 더하면 듀티이고, 0과 1 사이로 자릅니다. 11단계는 듀티에 캐리어 주기 TBPRD를 곱해 비교 레지스터에 씁니다. 16 kHz에서 TBPRD는 3125이므로 듀티 0.5는 1563입니다. 쓴 값은 섀도에 머물다 다음 골에서 반영됩니다. 정리하면, 열한 단계를 거친 인터럽트 루틴의 출력은 16비트 수 세 개입니다. 플랜트가 제어기에게서 받는 것은 이것이 전부이고, GFL이든 GFM이든 형식은 같습니다.</aside>
+</section>

@@ -1,0 +1,22 @@
+<section id="emt-code" data-transition="fade">
+<div class="band"></div>
+<div class="head">
+<p class="eyebrow">1 · 시뮬레이터 · EMT 코드</p>
+<h2 class="title">그 세 줄이 emt_axis() 다</h2>
+</div>
+<div class="row">
+<div class="codebox" style="width:1040px">
+<p class="file">plant.c · emt_axis(Axis *x, double e, double vg)</p>
+<p class="src"><span style="color:#8fa6c4">/* 1) 히스토리 전류원: 직전 시점의 전압·전류로 만든다 */</span><br>double h1 = D.G1 * (x-&gt;e - x-&gt;v) + D.K1 * x-&gt;i1;<br>double hc = D.Gc * x-&gt;v + x-&gt;ic;<br>double hg = S.brk ? D.Gg * (x-&gt;v - x-&gt;vg) + D.Kg * x-&gt;ig : 0.0;<br><span style="color:#8fa6c4">/* 2) 절점 방정식 G·v = i 를 푼다 (절점이 하나라 나눗셈 한 번) */</span><br>double G = D.G1 + D.Gc + D.Gload + (S.brk ? D.Gg : 0.0);<br>double i = D.G1 * e + h1 + hc + (S.brk ? D.Gg * vg - hg : 0.0);<br>double v = i / G;<br><span style="color:#8fa6c4">/* 3) 가지 전류를 구하고, 다음 스텝을 위해 현재 값을 남긴다 */</span><br>x-&gt;i1 = D.G1 * (e - v) + h1;<br>x-&gt;ic = D.Gc * v - hc;<br>x-&gt;ig = S.brk ? D.Gg * (v - vg) + hg : 0.0;<br>x-&gt;v&#160; = v;<br>x-&gt;e&#160; = e;<br>x-&gt;vg = vg;</p>
+</div>
+<div class="col">
+<div class="card"><p class="card-t">1 μs마다 두 번</p><p class="card-b">emt_step() 이 α축, β축에 한 번씩 부른다. S.brk 는 차단기 상태다</p></div>
+<div class="card"><p class="card-t">스위칭이 스텝 안에서 일어나면</p><p class="card-b">그 스텝에서 레그가 켜져 있던 시간만큼만 전압을 인가한다</p></div>
+<div class="codebox" style="padding:18px 20px"><p class="src">pole[x] = Vdc * (on[x]<br>&#160;&#160;&#160;&#160;/ STEP_TICKS - 0.5);</p></div>
+<p class="note">on[x]: on_time() 이 구한 켜진 시간 [틱], STEP_TICKS = 100 (1 μs)</p>
+</div>
+</div>
+<p class="foot-l">코드로 읽는 GFL과 GFM</p>
+<p class="foot-r">7 / 21</p>
+<aside>앞 장의 세 줄을 그대로 옮긴 함수가 plant.c의 emt_axis입니다. 주석 1번 아래 세 줄이 히스토리 전류원 h1, hc, hg입니다. x 화살표 e, x 화살표 v처럼 구조체에 남아 있는 값이 직전 스텝의 값입니다. 주석 2번 아래가 절점 방정식입니다. 컨덕턴스의 합 G, 오른쪽 변 i, 그리고 v는 i 나누기 G입니다. 주석 3번 아래에서 가지 전류를 구하고 현재 값을 구조체에 남깁니다. S.brk는 차단기 상태로, 열리면 계통 쪽 가지가 식에서 빠집니다. 이 함수를 emt_step이 1 마이크로초마다 알파 축과 베타 축에 한 번씩 부릅니다. 한 가지 더, PWM 스위칭 시점은 1 마이크로초 격자에 딱 맞지 않습니다. 그래서 스위칭이 스텝 중간에 일어나면 on_time 함수가 그 스텝에서 레그가 켜져 있던 시간을 구하고, 그 비율만큼의 전압을 인가합니다. 오른쪽 아래 코드가 그 한 줄입니다. 전압과 시간의 곱이 보존되므로 듀티가 1 마이크로초 단위로 거칠어지지 않습니다.</aside>
+</section>

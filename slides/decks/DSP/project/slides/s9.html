@@ -1,0 +1,26 @@
+<section id="s9" data-transition="fade">
+<div class="band"></div>
+<div class="head">
+<p class="eyebrow">2 · ISR 11단계 · [9] 두 제어 공통</p>
+<h2 class="title">[9] 되돌릴 때는 각도를 1.5주기 앞당긴다</h2>
+</div>
+<div class="row">
+<div class="stack" style="width:940px;gap:24px">
+<div class="codebox">
+<p class="file">ctrl_gfl.c = ctrl_gfm.c · epwm1_isr()</p>
+<p class="src"><span style="color:#8fa6c4">/* [9] 역 Park + 지연 보상 */</span><br><span style="color:#b9f179">float32 thc = theta + 1.5f * omega * Ts;</span><br>float32 cc = cosf(thc);<br>float32 sc = sinf(thc);<br>float32 ual = ud * cc - uq * sc;<br>float32 ube = ud * sc + uq * cc;</p>
+</div>
+<img src="/_blob/dfcd444e00ffce3f58e8a40f11943ce6" alt="θc = θ + 1.5 ω Ts" style="width:339px;height:70px;object-fit:contain">
+<p class="txt">측정은 샘플 시점의 θ 로 변환하고, 출력은 전압이 실제로 나가는 시점의 각도로 되돌린다</p>
+</div>
+<div class="col">
+<p class="pill-same" style="align-self:flex-start">두 파일이 같은 코드</p>
+<div class="card"><p class="card-t">1.5 Ts 는 어디서 오나</p><p class="card-b">계산에 한 주기, 전압이 나가는 구간의 중심까지 반 주기. 16 kHz에서 93.75 μs</p></div>
+<div class="card"><p class="card-t">60 Hz에서 약 2.0°</p><p class="card-b">1.5 × ω × Ts = 0.0353 rad. 보상하지 않으면 전압 벡터가 이만큼 뒤처진다</p></div>
+<div class="card"><p class="card-t">스위칭 주파수를 낮추면</p><p class="card-b">Ts 가 길어져 보상할 각도도 커진다. 8 kHz면 약 4°</p></div>
+</div>
+</div>
+<p class="foot-l">코드로 읽는 GFL과 GFM</p>
+<p class="foot-r">17 / 21</p>
+<aside>9단계는 dq에서 알파 베타로 되돌리는 역 Park 변환이고, 두 코드가 같습니다. 눈여겨볼 줄은 연두색 한 줄입니다. 되돌릴 때 쓰는 각도 thc는 지금 각도 theta에 1.5 곱하기 오메가 곱하기 Ts를 더한 값입니다. 두 개의 시계 장에서 본 대로, 지금 계산한 전압은 다음 골에서 반영되고 그다음 한 주기 동안 나갑니다. 측정 시점에서 그 구간의 중심까지가 1.5주기입니다. 그동안 dq 좌표축은 계속 돌고 있으므로 그만큼 앞선 각도로 되돌려야 실제로 나가는 전압의 위상이 맞습니다. 16 kHz, 60 Hz에서 이 각도는 0.0353 라디안, 약 2.0도입니다. 스위칭 주파수를 8 kHz로 낮추면 제어 주기가 두 배가 되어 약 4도가 됩니다. 측정을 dq로 바꿀 때는 샘플 시점의 각도를 쓰고, 출력을 되돌릴 때는 전압이 나가는 시점의 각도를 쓴다는 것이 요점입니다.</aside>
+</section>

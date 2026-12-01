@@ -1,0 +1,27 @@
+<section id="s6" data-transition="fade">
+<div class="band"></div>
+<div class="head">
+<p class="eyebrow">2 · ISR 11단계 · [6] 다른 단계</p>
+<h2 class="title">[6] 외부 루프: 전류를 지령하는가, 전압을 지령하는가</h2>
+</div>
+<div class="row">
+<div class="col">
+<p class="lab-gfl">GFL · P·Q 지령 → i2* → i1*</p>
+<div class="codebox">
+<p class="file">ctrl_gfl.c</p>
+<p class="src">float32 i2d_ref =&#160; Cmd.P_ref / (1.5f * E0)<br>&#160;&#160;&#160;&#160;+ pi_run(&amp;pi_p, Cmd.P_ref - P_f, Ts, i_lim);<br>float32 i2q_ref = -Cmd.Q_ref / (1.5f * E0)<br>&#160;&#160;&#160;&#160;- pi_run(&amp;pi_q, Cmd.Q_ref - Q_f, Ts, i_lim);<br>float32 i1d_ref = i2d_ref - omega * Ceq * vq;<br>float32 i1q_ref = i2q_ref + omega * Ceq * vd;</p>
+</div>
+<div class="card"><p class="card-t">전류원처럼 동작한다</p><p class="card-b">지령을 전압으로 나눠 전류 지령을 바로 만들고, 남는 오차는 적분이 고친다. 마지막 두 줄은 커패시터 전류 추정값을 더한다</p></div>
+</div>
+<div class="col">
+<p class="lab-gfm">GFM · droop → 가상 임피던스 → 전압 루프 → i1*</p>
+<div class="codebox">
+<p class="file">ctrl_gfm.c</p>
+<p class="src"><span style="color:#8fa6c4">/* (a) droop */</span><br>omega = w0 + mp * (Cmd.P_ref - P_f);<br>E&#160;&#160;&#160;&#160; = E0 + nq * (Cmd.Q_ref - Q_f);<br><span style="color:#8fa6c4">/* (b) 가상 임피던스 */</span><br>float32 dvd = Rv * i2d - omega * Lv * i2q;<br>float32 dvq = Rv * i2q + omega * Lv * i2d;<br>float32 vd_ref = E - dvd;<br>float32 vq_ref = -dvq;<br><span style="color:#8fa6c4">/* (c) 전압 루프 */</span><br>float32 i1d_ref = K_FF_I2 * i2d - omega * Ceq * vq<br>&#160;&#160;&#160;&#160;+ pi_run(&amp;pi_vd, vd_ref - vd, Ts, i_lim);<br>float32 i1q_ref = K_FF_I2 * i2q + omega * Ceq * vd<br>&#160;&#160;&#160;&#160;+ pi_run(&amp;pi_vq, vq_ref - vq, Ts, i_lim);</p>
+</div>
+</div>
+</div>
+<p class="foot-l">코드로 읽는 GFL과 GFM</p>
+<p class="foot-r">13 / 21</p>
+<aside>두 번째로, 그리고 가장 크게 다른 곳입니다. 두 코드 모두 이 단계의 출력은 인덕터 전류 지령 i1 ref입니다. 만드는 길이 다릅니다. 왼쪽 GFL은 P와 Q 지령에서 출발합니다. 지령을 정격 전압으로 나눈 전향값에 적분 보정을 더해 출력 전류 지령 i2 ref를 만들고, 커패시터 전류 추정값 오메가 C 곱하기 전압을 더해 i1 ref로 바꿉니다. 계통에서 보면 정해진 전류를 흘리는 전류원입니다. 오른쪽 GFM은 세 토막입니다. a는 droop입니다. P가 지령보다 크면 주파수를 낮추고, Q가 지령보다 크면 내부 전압 E를 낮춥니다. b는 가상 임피던스입니다. 출력 전류 i2에 비례하는 전압강하를 전압 지령에서 뺍니다. 저항이나 인덕터를 추가한 것이 아니라 계산 두 줄입니다. c는 전압 루프입니다. 출력 버스 전압이 지령을 따라가도록 PI가 전류 지령을 만듭니다. i2 전향보상에는 0.8을 곱합니다. 1.0을 쓰면 지연 때문에 불안정해져서 줄인 값입니다. 계통에서 보면 가상 임피던스 뒤의 전압원입니다. pi_run의 마지막 인자 i_lim은 다음 다음 장에서 봅니다.</aside>
+</section>

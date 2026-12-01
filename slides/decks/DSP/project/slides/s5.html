@@ -1,0 +1,26 @@
+<section id="s5" data-transition="fade">
+<div class="band"></div>
+<div class="head">
+<p class="eyebrow">2 · ISR 11단계 · [5] 두 제어 공통</p>
+<h2 class="title">[5] P·Q는 커패시터 뒤의 전류 i2로 계산한다</h2>
+</div>
+<div class="row">
+<div class="stack" style="width:960px;gap:24px">
+<div class="codebox">
+<p class="file">ctrl_gfl.c = ctrl_gfm.c · epwm1_isr()</p>
+<p class="src"><span style="color:#8fa6c4">/* [5] 출력 P·Q: 커패시터 분기 뒤의 전류 i2 로 계산 */</span><br>float32 P = 1.5f * (vd * i2d + vq * i2q);<br>float32 Q = 1.5f * (vq * i2d - vd * i2q);<br>P_f += a_pq * (P - P_f);<br>Q_f += a_pq * (Q - Q_f);</p>
+</div>
+<img src="/_blob/bc728089916fbec0e87a7e5bcc3cdb20" alt="P = 3/2 (v_d i_2d + v_q i_2q), Q = 3/2 (v_q i_2d − v_d i_2q)" style="width:900px;height:65px;object-fit:contain">
+<p class="txt">i1 = i2 + i_C 다. i1 로 계산하면 Δ 40 μF 커패시터의 무효전력 약 6.5 kvar가 섞인다. Q &gt; 0 은 지상 무효전력 공급이다</p>
+</div>
+<div class="col">
+<p class="pill-same" style="align-self:flex-start">같은 코드, 다른 상수</p>
+<div class="codebox"><p class="file">ctrl_gfl.c</p><p class="src">#define F_PQ_LPF_HZ&#160; 50.0f</p></div>
+<div class="codebox"><p class="file">ctrl_gfm.c</p><p class="src">#define F_PQ_LPF_HZ&#160;&#160; 8.0f</p></div>
+<div class="card"><p class="card-t">저역통과 대역</p><p class="card-b">GFL은 50 Hz. GFM은 8 Hz로, 이 값이 droop 응답 속도를 정한다</p></div>
+</div>
+</div>
+<p class="foot-l">코드로 읽는 GFL과 GFM</p>
+<p class="foot-r">12 / 21</p>
+<aside>5단계는 다시 같은 코드입니다. dq 전압과 전류로 순시 유효전력과 무효전력을 계산하고 1차 저역통과 필터를 겁니다. 중요한 것은 어느 전류를 쓰느냐입니다. 코드는 커패시터 분기 뒤의 출력 전류 i2를 씁니다. 인덕터 전류 i1은 i2에 커패시터 전류가 더해진 값이라서, i1로 계산하면 커패시터의 무효전력이 섞입니다. 이 필터는 델타 한 분기가 40 마이크로패럿이라 380 V에서 약 6.5 kvar입니다. 실제로 사용자 탭의 골격 코드는 i1만 쓰기 때문에 출력 Q가 6 kvar쯤 어긋납니다. 부호는 Q가 양수일 때 지상 무효전력을 공급하는 방향입니다. 코드는 같지만 상수 하나가 다릅니다. 필터 대역이 GFL은 50 Hz, GFM은 8 Hz입니다. GFM에서는 이 걸러진 P가 droop 식에 들어가므로, 이 필터가 주파수가 움직이는 속도를 정합니다.</aside>
+</section>

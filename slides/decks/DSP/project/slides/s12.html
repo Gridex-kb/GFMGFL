@@ -1,0 +1,21 @@
+<section id="s12" data-transition="fade">
+<div class="band"></div>
+<div class="head">
+<p class="eyebrow">2 · ISR 11단계 · [1] [2] 두 제어 공통</p>
+<h2 class="title">[1] [2] 카운트를 물리량으로, 물리량을 αβ로</h2>
+</div>
+<div class="row">
+<div class="codebox" style="width:1100px">
+<p class="file">ctrl_gfl.c = ctrl_gfm.c · epwm1_isr()</p>
+<p class="src"><span style="color:#8fa6c4">/* [1] ADC 결과 → 물리량 */</span><br>float32 i1a = ((float32)AdcaResultRegs.ADCRESULT0 - ADC_ZERO) * kI;<br>float32 i2a = ((float32)AdcaResultRegs.ADCRESULT2 - ADC_ZERO) * kI;<br>float32 vab = ((float32)AdcaResultRegs.ADCRESULT4 - ADC_ZERO) * kV;<br>float32 vdc = (float32)AdcaResultRegs.ADCRESULT8 * kVdc;<br><span style="color:#8fa6c4">… i1b, i2b, vbc 도 같은 식</span><br><span style="color:#8fa6c4">/* [2] Clarke: 3선식이므로 전류 2상, 선간전압 2개로 αβ를 만든다 */</span><br>float32 i1al = i1a;<br>float32 i1be = (i1a + 2.0f * i1b) * INV_SQRT3;<br>float32 i2al = i2a;<br>float32 i2be = (i2a + 2.0f * i2b) * INV_SQRT3;<br>float32 val&#160; = (2.0f * vab + vbc) * ONE_THIRD;<br>float32 vbe&#160; = vbc * INV_SQRT3;</p>
+</div>
+<div class="col">
+<p class="pill-same" style="align-self:flex-start">두 파일이 같은 코드</p>
+<div class="card"><p class="card-t">12비트 카운트 → A, V</p><p class="card-b">kI = Sys.I_fs / ADC_HALF. 풀스케일 2700 A면 1 LSB가 1.32 A, 전압은 0.44 V</p></div>
+<div class="card"><p class="card-t">센서는 상마다 두 개씩</p><p class="card-b">3선식이라 세 번째 상은 계산으로 나온다. 선간전압 두 개로 영상분 없는 상전압 αβ를 만든다</p></div>
+</div>
+</div>
+<p class="foot-l">코드로 읽는 GFL과 GFM</p>
+<p class="foot-r">10 / 21</p>
+<aside>여기서부터 인터럽트 루틴 안입니다. 1단계와 2단계는 두 파일이 같은 코드입니다. 1단계는 ADC 결과 레지스터의 카운트를 물리량으로 바꿉니다. 양극성 신호는 카운트 2048이 0이라서 ADC_ZERO를 빼고 스케일 kI나 kV를 곱합니다. 스케일은 ctrl_init에서 Sys에 들어온 센서 풀스케일로 계산합니다. 기본 조건에서 전류 풀스케일은 2700 A라 1 LSB가 1.32 A이고, 전압은 0.44 V입니다. 그래서 제어기가 보는 값에는 이만큼의 양자화가 들어 있습니다. 2단계는 Clarke 변환입니다. 3상 3선식이라 전류는 두 상만 재면 되고, 전압은 선간전압 두 개를 잽니다. 전류의 베타 성분은 i_a 더하기 2 i_b를 루트 3으로 나눈 값이고, 선간전압 두 개에서는 영상분이 없는 상전압의 알파 베타를 바로 만듭니다. 여기까지는 GFL도 GFM도 구별이 없습니다.</aside>
+</section>

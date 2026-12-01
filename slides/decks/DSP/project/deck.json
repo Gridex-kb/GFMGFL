@@ -1,0 +1,22 @@
+{
+  "v": 5,
+  "createdOnFiles": {"v": 1, "at": "2026-12-01T03:00:00Z"},
+  "lists": "css",
+  "format": {"v": 1, "shared": ["project/deck.css"]},
+  "title": "코드로 읽는 GFL과 GFM",
+  "cover": "cover",
+  "order": ["cover", "summary", "arch", "clocks", "emt", "emt-eq", "emt-code", "iface", "host", "s12", "s34", "s5", "s6", "s7", "aw", "s8", "s9", "s10", "result-fig", "result", "limits"],
+  "sections": {
+    "s0": {"description": "도입 — 표지와 한 장 요약: 같은 하드웨어·같은 센서, ISR 11단계 중 8단계가 같은 코드", "start": "cover"},
+    "s1": {"description": "1. 시뮬레이터 — 구조, 두 개의 시계(EMT 1 μs와 스위칭 주기), 동반 모델, 인터페이스, 호스트 루프", "start": "arch"},
+    "s2": {"description": "2. ISR 11단계 — 측정에서 PWM까지 GFL과 GFM 코드를 나란히, 다른 곳은 각도와 외부 루프", "start": "s12"},
+    "s3": {"description": "3. 결과와 한계 — 같은 외란에 대한 두 제어의 반응, 적용 범위", "start": "result-fig"}
+  },
+  "faces": {
+    "pretendard-variable": {"family": "Pretendard Variable", "src": "project/ds/gridex/fonts/PretendardVariable.woff2"},
+    "jetbrains-mono": {"family": "JetBrains Mono", "href": "https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600&display=swap"}
+  },
+  "designSystems": [
+    {"title": "GriDeX 디자인 베이스", "namespace": "gridex", "artifact": "https://claude.ai/artifact/DHKyReZeUdghmptteJUFVb", "version": null, "copiedAt": "2026-12-01T03:00:00Z"}
+  ]
+}

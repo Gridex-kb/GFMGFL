@@ -1,0 +1,24 @@
+<section id="host" data-transition="fade">
+<div class="band"></div>
+<div class="head">
+<p class="eyebrow">1 · 시뮬레이터 · 호스트 루프</p>
+<h2 class="title">매 샘플: ADC를 넣고, ISR을 부르고, 비교값을 꺼낸다</h2>
+</div>
+<div class="row">
+<div class="codebox" style="width:1000px">
+<p class="file">native_main.c · main()</p>
+<p class="src">ctrl_init();<br>io-&gt;tbprd = EPwm1Regs.TBPRD;<br>io-&gt;etsel = EPwm1Regs.ETSEL;<br><span style="color:#8fa6c4">…</span><br>do {<br>&#160;&#160;&#160;&#160;memcpy((void *)&amp;AdcaResultRegs, io-&gt;adc, sizeof io-&gt;adc);<br>&#160;&#160;&#160;&#160;Cmd.P_ref = (float)plant_get(PG_P_REF);<br>&#160;&#160;&#160;&#160;Cmd.Q_ref = (float)plant_get(PG_Q_REF);<br>&#160;&#160;&#160;&#160;Cmd.run = 1;<br>&#160;&#160;&#160;&#160;<span style="color:#b9f179">epwm1_isr();</span><br>&#160;&#160;&#160;&#160;io-&gt;cmp[0] = EPwm1Regs.CMPA;<br>&#160;&#160;&#160;&#160;io-&gt;cmp[1] = EPwm2Regs.CMPA;<br>&#160;&#160;&#160;&#160;io-&gt;cmp[2] = EPwm3Regs.CMPA;<br><span style="color:#8fa6c4">&#160;&#160;&#160;&#160;…</span><br>} while (plant_advance());</p>
+</div>
+<div class="col">
+<div class="codebox">
+<p class="file">plant.c · plant_advance()</p>
+<p class="src">while (!emt_step()) { }<br>return S.t &lt; par[PP_T_END] ? 1 : 0;</p>
+</div>
+<div class="card"><p class="card-t">plant_advance()</p><p class="card-b">다음 ADC 샘플이 나올 때까지 회로를 1 μs 씩 진행한다. 16 kHz면 한 번에 62~63스텝</p></div>
+<div class="card"><p class="card-t">브라우저에서도 같은 순서</p><p class="card-b">host.js 가 이 루프를 그대로 한다. 가운데 인터페이스 표가 이때 오간 값이다</p></div>
+</div>
+</div>
+<p class="foot-l">코드로 읽는 GFL과 GFM</p>
+<p class="foot-r">9 / 21</p>
+<aside>호스트가 하는 일을 PC용 실행기 native_main.c로 봅니다. 먼저 ctrl_init을 부르고, 제어 코드가 쓴 TBPRD와 ETSEL을 플랜트에 전합니다. 이후 루프는 세 가지를 반복합니다. 플랜트가 샘플한 ADC 결과를 제어기의 AdcaResultRegs에 복사하고, 운전 지령을 넣고, epwm1_isr을 부릅니다. 그리고 제어기가 쓴 세 상의 비교값을 플랜트로 옮깁니다. 루프의 조건인 plant_advance가 플랜트를 다음 샘플 시점까지 진행시킵니다. 오른쪽 위 코드처럼 emt_step을 샘플이 나올 때까지 반복해 부르는 것이 전부입니다. 16 kHz에서는 제어 주기가 62.5 마이크로초라서 한 번 부를 때 62스텝이나 63스텝을 진행합니다. 브라우저에서는 host.js가 같은 순서로 같은 일을 하고, 시뮬레이터 화면 가운데의 인터페이스 표는 이 루프에서 오간 값을 보여 줍니다.</aside>
+</section>
