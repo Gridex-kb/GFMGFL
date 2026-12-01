@@ -1,0 +1,325 @@
+<title>PCS DSP 시뮬레이터</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700&family=Noto+Sans+KR:wght@500;700;800&display=swap">
+<style>
+/* 구성: 위에서 아래로 실험대(전력회로 | 인터페이스 | DSP 코드) → 알고리즘 경로 → 스코프. 색·글꼴은 GriDeX 디자인 베이스. */
+:root{
+  --bg:#ffffff; --surface:#e9f0f6; --raised:#ffffff; --chart:#ffffff;
+  --ink:#013364; --body:#45546b; --muted:#5b6e84; --line:#dae3ec; --grid:#e6edf4;
+  --brand:#013364; --on-brand:#ffffff; --accent:#2463c8; --positive:#3aa150; --highlight:#b9f179;
+  --eyebrow:#037673; --focus:#2463c8; --error:#c7361c; --warn-bg:#fff3d6;
+  --s-gfl:#2463c8; --s-gfm:#3aa150; --s-user:#c66bc0; --ref:#7d8ca2;
+  --sans:"Pretendard Variable",Pretendard,"Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",system-ui,sans-serif;
+  --label:Bahnschrift,"Pretendard Variable",Pretendard,"Noto Sans KR",system-ui,sans-serif;
+  --mono:"JetBrains Mono","D2Coding",ui-monospace,"SFMono-Regular",Menlo,Consolas,monospace;
+  --r-sm:6px; --r-md:12px; --r-lg:20px;
+}
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme="light"]){
+    --bg:#013364; --surface:#0f233f; --raised:#1a3f6b; --chart:#0f233f;
+    --ink:#ffffff; --body:#c6d4e6; --muted:#a9bbd2; --line:#2a4d7c; --grid:#1c3a60;
+    --brand:#ffffff; --on-brand:#013364; --accent:#6ea0f2; --positive:#8bc22c; --highlight:#b9f179;
+    --eyebrow:#b9f179; --focus:#b9f179; --error:#ff9a85; --warn-bg:#4a3a12;
+    --s-gfl:#699bed; --s-gfm:#7bae21; --s-user:#de6cbc; --ref:#8fa3bd;
+    color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#013364; --surface:#0f233f; --raised:#1a3f6b; --chart:#0f233f;
+  --ink:#ffffff; --body:#c6d4e6; --muted:#a9bbd2; --line:#2a4d7c; --grid:#1c3a60;
+  --brand:#ffffff; --on-brand:#013364; --accent:#6ea0f2; --positive:#8bc22c; --highlight:#b9f179;
+  --eyebrow:#b9f179; --focus:#b9f179; --error:#ff9a85; --warn-bg:#4a3a12;
+  --s-gfl:#699bed; --s-gfm:#7bae21; --s-user:#de6cbc; --ref:#8fa3bd;
+  color-scheme:dark;
+}
+*,*::before,*::after{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--body);font-family:var(--sans);font-size:15px;line-height:23px;font-weight:500;-webkit-text-size-adjust:100%}
+.wrap{max-width:1480px;margin:0 auto;padding-block:24px 64px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));display:grid;gap:12px;grid-template-columns:minmax(0,1fr)}
+h1,h2,h3,p{margin:0}
+h1{font-size:clamp(26px,3.4vw,34px);line-height:1.24;font-weight:800;letter-spacing:-0.02em;color:var(--ink);text-wrap:balance}
+h1 mark{background:var(--highlight);color:#013364;padding:0 .18em;border-radius:4px}
+h2{font-size:20px;line-height:28px;font-weight:800;color:var(--ink)}
+h3{font-size:16px;line-height:24px;font-weight:700;color:var(--ink)}
+.eyebrow{font-family:var(--label);font-size:12px;line-height:16px;font-weight:600;letter-spacing:.28em;text-transform:uppercase;color:var(--eyebrow)}
+.lead{max-width:76ch;margin-top:8px}
+.small{font-size:13px;line-height:20px}
+.cap{font-size:12px;line-height:18px;color:var(--muted)}
+.mono{font-family:var(--mono);font-variant-numeric:tabular-nums}
+button,input,select,textarea{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+.head{display:grid;gap:4px;padding-bottom:12px}
+
+/* 실행 조건 띠 */
+.runbar{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;background:var(--surface);border-radius:var(--r-lg);padding:14px 20px}
+.runbar .lab{font-size:13px;font-weight:700;color:var(--ink)}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{appearance:none;border:1px solid var(--line);background:var(--raised);color:var(--body);font-size:13px;line-height:18px;font-weight:600;padding:6px 12px;border-radius:999px;cursor:pointer}
+.chip[aria-pressed="true"],.chip[aria-selected="true"]{background:var(--brand);border-color:var(--brand);color:var(--on-brand)}
+.status{margin-left:auto;font-size:12px;color:var(--muted);font-family:var(--mono)}
+
+/* 실험대 3단 */
+.bench{display:grid;gap:12px;grid-template-columns:minmax(0,1fr);align-items:start}
+@media (min-width:860px){.bench{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.bench .dsp{grid-column:1 / -1}}
+@media (min-width:1240px){.bench{grid-template-columns:minmax(0,.86fr) minmax(0,.96fr) minmax(0,1.5fr)}.bench .dsp{grid-column:auto}}
+.card{background:var(--surface);border-radius:var(--r-lg);padding:20px;min-width:0;display:grid;gap:14px;grid-template-columns:minmax(0,1fr);align-content:start}
+.card-h{display:grid;gap:2px}
+.box{background:var(--raised);border-radius:var(--r-md);padding:12px;min-width:0}
+.scroll-x{overflow-x:auto}
+
+/* 전력회로 */
+.sch{width:100%;height:auto;display:block}
+.sch .w{stroke:var(--ink);stroke-width:2;fill:none;stroke-linecap:round;stroke-linejoin:round}
+.sch .thin{stroke:var(--ink);stroke-width:1.4;fill:none}
+.sch .blk{fill:var(--surface);stroke:var(--ink);stroke-width:2}
+.sch text{font-family:var(--sans);font-size:11px;font-weight:600;fill:var(--body)}
+.sch .t-ink{fill:var(--ink);font-weight:700}
+.sch .t-val{font-family:var(--mono);font-size:10.5px;font-weight:500;fill:var(--body)}
+.sch .sen circle,.sch .sen rect{fill:var(--raised);stroke:var(--accent);stroke-width:2}
+.sch .sen text{fill:var(--accent);font-weight:700;font-size:10.5px}
+.sch .sen line{stroke:var(--accent);stroke-width:1.4;stroke-dasharray:3 3}
+.sch .sen.off circle,.sch .sen.off rect{stroke:var(--ref)}
+.sch .sen.off text{fill:var(--ref)}
+.sch .sen.off line{stroke:var(--ref)}
+.sch .sen.hot circle,.sch .sen.hot rect{fill:var(--highlight)}
+.sch .sen.hot text{fill:#013364}
+.sch .flow{stroke:var(--positive);stroke-width:4;fill:none;stroke-linecap:round}
+.sch .flowhead{fill:var(--positive)}
+.spec{display:grid;gap:10px}
+.spec fieldset{border:0;margin:0;padding:0;display:grid;gap:6px;min-width:0}
+.spec legend{padding:0;font-size:13px;font-weight:700;color:var(--ink);margin-bottom:2px}
+.fld{display:grid;grid-template-columns:minmax(0,1fr) 92px 34px;gap:8px;align-items:center;font-size:13px;line-height:18px}
+.fld input[type=number]{width:100%;background:var(--raised);border:1px solid var(--line);border-radius:var(--r-sm);padding:4px 8px;font-family:var(--mono);font-size:13px;text-align:right;font-variant-numeric:tabular-nums}
+.fld .u{font-size:12px;color:var(--muted)}
+.fld-range{display:grid;grid-template-columns:minmax(0,1fr);gap:2px}
+input[type=range]{width:100%;accent-color:var(--accent);margin:0}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:var(--r-sm);overflow:hidden;background:var(--raised)}
+.seg button{appearance:none;border:0;background:transparent;font-size:13px;font-weight:600;padding:4px 10px;cursor:pointer;border-left:1px solid var(--line)}
+.seg button:first-child{border-left:0}
+.seg button[aria-pressed="true"]{background:var(--brand);color:var(--on-brand)}
+.hint{font-size:12px;line-height:18px;border-radius:var(--r-sm);padding:6px 10px;background:var(--raised);color:var(--body)}
+.hint.warn{background:var(--warn-bg);color:var(--ink)}
+details.more>summary{cursor:pointer;font-size:13px;font-weight:700;color:var(--ink);list-style:none;display:flex;justify-content:space-between;align-items:center;padding:4px 0}
+details.more>summary::-webkit-details-marker{display:none}
+details.more>summary::after{content:"펼치기";font-size:12px;font-weight:600;color:var(--accent)}
+details.more[open]>summary::after{content:"접기"}
+.btn{appearance:none;border:1px solid var(--accent);background:var(--raised);color:var(--accent);font-size:13px;line-height:18px;font-weight:700;padding:6px 12px;border-radius:var(--r-md);cursor:pointer}
+.btn.primary{background:var(--brand);border-color:var(--brand);color:var(--on-brand)}
+.btn:disabled{opacity:.5;cursor:default}
+.btnrow{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+
+/* 인터페이스 */
+table.io{border-collapse:collapse;width:100%;font-size:12.5px;line-height:18px;min-width:330px}
+table.io th,table.io td{padding:5px 8px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+table.io th{font-size:12px;font-weight:700;color:var(--ink);white-space:nowrap}
+table.io td.n{font-family:var(--mono);text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+table.io td.r{font-family:var(--mono);white-space:nowrap;color:var(--ink)}
+table.io tr.unused td{color:var(--ref)}
+table.io tr.hot td{background:var(--highlight);color:#013364}
+table.io tr:last-child td{border-bottom:0}
+.tag{display:inline-block;border:1px solid currentColor;border-radius:999px;padding:0 8px;font-size:12px;line-height:18px;font-weight:600;background:var(--raised);white-space:nowrap}
+.tag.acc{color:var(--accent)} .tag.pos{color:var(--positive)} .tag.err{color:var(--error)} .tag.mut{color:var(--muted)}
+.io-h{display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap;margin-bottom:6px}
+.dir{font-size:13px;font-weight:700;color:var(--ink)}
+.timing{width:100%;height:auto;display:block}
+.timing text{font-family:var(--sans);font-size:10.5px;font-weight:600;fill:var(--body)}
+.timing .car{stroke:var(--ref);stroke-width:1.6;fill:none}
+.timing .ax{stroke:var(--line);stroke-width:1}
+.timing .smp{fill:var(--accent)}
+.timing .isr{fill:var(--accent);opacity:.22}
+.timing .app{fill:var(--positive);opacity:.3}
+.timing .arr{stroke:var(--ink);stroke-width:1.4;fill:none}
+
+/* DSP 코드 */
+.tabs{display:flex;flex-wrap:wrap;gap:6px}
+.tab{appearance:none;border:1px solid var(--line);background:var(--raised);color:var(--body);font-size:14px;line-height:20px;font-weight:700;padding:7px 16px;border-radius:var(--r-md);cursor:pointer;display:inline-flex;gap:8px;align-items:center}
+.tab[aria-selected="true"]{background:var(--brand);border-color:var(--brand);color:var(--on-brand)}
+.dot{width:10px;height:10px;border-radius:50%;display:inline-block;flex:none}
+.files{display:flex;flex-wrap:wrap;gap:4px 14px;font-family:var(--mono);font-size:12.5px;border-bottom:1px solid var(--line);padding-bottom:6px}
+.files button{appearance:none;border:0;background:none;padding:2px 0;cursor:pointer;color:var(--muted);font-weight:500;border-bottom:2px solid transparent}
+.files button[aria-selected="true"]{color:var(--ink);font-weight:700;border-bottom-color:var(--accent)}
+.stages{display:flex;flex-wrap:wrap;gap:4px}
+.stg{appearance:none;border:1px solid var(--line);background:var(--raised);border-radius:999px;font-size:12px;line-height:18px;font-weight:600;padding:2px 9px 2px 3px;cursor:pointer;display:inline-flex;gap:5px;align-items:center;color:var(--body)}
+.stg b{display:inline-grid;place-items:center;min-width:18px;height:18px;border-radius:50%;background:var(--brand);color:var(--on-brand);font-size:11px;font-weight:700;font-family:var(--mono)}
+.stg.diff{border-color:var(--accent)}
+.codebox{background:var(--raised);border-radius:var(--r-md);overflow:auto;max-height:640px}
+pre.code{margin:0;padding:10px 0;font-family:var(--mono);font-size:12.5px;line-height:19px;font-weight:500;color:var(--body);min-width:max-content;tab-size:4}
+pre.code .ln{display:block;padding:0 14px 0 0}
+pre.code .ln::before{content:attr(data-n);display:inline-block;width:44px;padding-right:12px;text-align:right;color:var(--ref);user-select:none}
+pre.code .ln.stage{background:var(--surface);color:var(--ink);font-weight:700}
+pre.code .ln.flash{background:var(--highlight);color:#013364}
+pre.code .cm{color:var(--muted)}
+pre.code .kw{color:var(--ink);font-weight:700}
+pre.code .pp{color:var(--eyebrow)}
+pre.code .rg{color:var(--accent);font-weight:700}
+pre.code .ln.flash .cm,pre.code .ln.flash .kw,pre.code .ln.flash .rg,pre.code .ln.flash .pp{color:#013364}
+textarea.editor{display:block;width:100%;height:560px;resize:vertical;background:var(--raised);border:1px solid var(--line);border-radius:var(--r-md);padding:10px 12px;font-family:var(--mono);font-size:12.5px;line-height:19px;font-weight:500;color:var(--body);white-space:pre;overflow:auto;tab-size:4}
+.log{font-family:var(--mono);font-size:12.5px;line-height:19px;border-radius:var(--r-md);padding:8px 12px;background:var(--raised);white-space:pre-wrap;word-break:break-word}
+.log.err{color:var(--error)}
+.log.ok{color:var(--positive)}
+.log button{appearance:none;border:0;background:none;color:inherit;font:inherit;text-decoration:underline;cursor:pointer;padding:0}
+
+/* 알고리즘 경로 */
+.path{display:grid;gap:6px;grid-template-columns:minmax(0,1fr)}
+.path-row{display:grid;gap:6px;grid-template-columns:minmax(0,1fr);align-items:stretch}
+.path-step{display:flex;gap:10px;align-items:center;min-width:0}
+.badge{flex:none;width:32px;height:32px;border-radius:50%;background:var(--brand);color:var(--on-brand);display:grid;place-items:center;font-family:var(--mono);font-size:12px;font-weight:700}
+.path-step b{color:var(--ink);font-weight:700}
+.cell{appearance:none;text-align:left;border:0;background:var(--raised);border-radius:var(--r-md);padding:8px 12px;font-size:13px;line-height:20px;cursor:pointer;color:var(--body);min-width:0;display:grid;gap:2px;align-content:center}
+.cell .who{font-size:12px;font-weight:700;display:inline-flex;gap:6px;align-items:center;color:var(--ink)}
+.cell.same .who{color:var(--muted)}
+.path-head{display:none}
+@media (min-width:900px){
+  .path-row{grid-template-columns:220px minmax(0,1fr) minmax(0,1fr)}
+  .cell.same{grid-column:2 / 4}
+  .path-head{display:grid;grid-template-columns:220px minmax(0,1fr) minmax(0,1fr);gap:6px;font-size:13px;font-weight:700;color:var(--ink);padding:0 12px 0 0}
+  .path-head span{padding-left:12px;display:inline-flex;gap:6px;align-items:center}
+}
+
+/* 스코프 */
+.scope-bar{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center}
+.legend{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:13px;color:var(--body);align-items:center}
+.legend .sw{display:inline-block;width:20px;height:0;border-top:2px solid;vertical-align:middle;margin-right:6px}
+.legend .sw.dash{border-top-style:dashed}
+table.sum{border-collapse:collapse;width:100%;font-size:13.5px;line-height:20px;min-width:360px}
+table.sum th,table.sum td{padding:7px 12px;border-bottom:1px solid var(--line);text-align:right}
+table.sum th:first-child,table.sum td:first-child{text-align:left}
+table.sum thead th{font-weight:700;color:var(--ink)}
+table.sum td.num{font-family:var(--mono);font-variant-numeric:tabular-nums}
+table.sum tr:last-child td{border-bottom:0}
+.plots{display:grid;gap:8px;grid-template-columns:minmax(0,1fr)}
+.plot{background:var(--chart);border-radius:var(--r-md);padding:10px 12px 6px;min-width:0}
+.plot-h{display:flex;justify-content:space-between;align-items:baseline;gap:4px 12px;flex-wrap:wrap}
+.plot-h h3{font-size:14px;line-height:20px}
+.read{font-family:var(--mono);font-size:12px;line-height:18px;color:var(--body);font-variant-numeric:tabular-nums}
+.read i{font-style:normal;display:inline-block;width:8px;height:8px;border-radius:50%;margin:0 4px 0 10px}
+.cv{position:relative;height:150px;touch-action:pan-y}
+.cv canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+.cv.tall{height:190px}
+.banner{background:var(--warn-bg);color:var(--ink);border-radius:var(--r-md);padding:10px 14px;font-size:13px}
+.foot{font-size:12px;line-height:18px;color:var(--muted);max-width:92ch;display:grid;gap:4px}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
+</style>
+
+<div class="wrap">
+  <header class="head">
+    <div class="eyebrow">Power Conversion · DSP in the loop</div>
+    <h1>PCS <mark>DSP</mark> 시뮬레이터</h1>
+    <p class="lead">전력회로는 C로 작성한 스위칭 모델이 돌리고, 오른쪽의 제어 코드는 화면에 보이는 C 소스를 그대로 컴파일해 인터럽트마다 실행합니다. 둘 사이로는 가운데 표의 레지스터 값만 오갑니다.</p>
+  </header>
+
+  <div id="banner" class="banner" hidden></div>
+
+  <section class="runbar" aria-label="실행 조건">
+    <span class="lab">외란 (t = <span id="tev-lab">0.4</span> s)</span>
+    <div class="chips" id="scen" role="group" aria-label="외란 시나리오"></div>
+    <span class="status" id="status" role="status">준비 중…</span>
+  </section>
+
+  <section class="bench">
+    <!-- ─────────── 전력회로 ─────────── -->
+    <div class="card plant">
+      <div class="card-h">
+        <div class="eyebrow">Plant</div>
+        <h2>전력회로</h2>
+        <p class="small">DC 전원, 2레벨 3상 브리지, LC 필터, 차단기, 계통. 파란 표시는 센서 위치입니다.</p>
+      </div>
+      <div class="box"><div id="schematic"></div></div>
+      <div id="hint" class="hint"></div>
+      <form class="spec" id="spec" autocomplete="off"></form>
+      <div class="btnrow"><button class="btn" id="reset" type="button">기본값으로</button></div>
+    </div>
+
+    <!-- ─────────── 인터페이스 ─────────── -->
+    <div class="card iface">
+      <div class="card-h">
+        <div class="eyebrow">Interface</div>
+        <h2>플랜트 ↔ DSP 레지스터</h2>
+        <p class="small">스코프에서 시점을 누르면 그 인터럽트에서 오간 값이 표시됩니다. <span class="mono" id="cur-lab"></span></p>
+      </div>
+      <div>
+        <div class="io-h"><span class="dir">플랜트 → DSP · ADC 결과 (12비트)</span><span class="cap" id="adc-cap"></span></div>
+        <div class="box scroll-x"><table class="io" id="io-adc"></table></div>
+      </div>
+      <div>
+        <div class="io-h"><span class="dir">상위 → DSP · 운전 지령</span></div>
+        <div class="box scroll-x"><table class="io" id="io-cmd"></table></div>
+      </div>
+      <div>
+        <div class="io-h"><span class="dir">DSP → 플랜트 · PWM</span><span class="cap" id="pwm-cap"></span></div>
+        <div class="box scroll-x"><table class="io" id="io-pwm"></table></div>
+      </div>
+      <div>
+        <div class="io-h"><span class="dir">샘플에서 전압 인가까지</span><span class="cap" id="tim-cap"></span></div>
+        <div class="box"><div id="timing"></div></div>
+      </div>
+      <div>
+        <div class="io-h"><span class="dir">DSP → 스코프 · 관측 변수 (Mon)</span></div>
+        <div class="box scroll-x"><table class="io" id="io-mon"></table></div>
+      </div>
+    </div>
+
+    <!-- ─────────── DSP 코드 ─────────── -->
+    <div class="card dsp">
+      <div class="card-h">
+        <div class="eyebrow">DSP code</div>
+        <h2>제어 코드</h2>
+        <p class="small">탭을 바꾸면 그 제어기로 다시 실행합니다. <code class="mono">epwm1_isr()</code>이 ADC 샘플마다 한 번 불립니다.</p>
+      </div>
+      <div class="tabs" role="tablist" aria-label="제어기" id="tabs"></div>
+      <div class="files" role="tablist" aria-label="파일" id="files"></div>
+      <div class="stages" id="stages" aria-label="단계로 이동"></div>
+      <div id="user-tools" class="btnrow" hidden>
+        <button class="btn primary" id="u-run" type="button">컴파일 · 실행</button>
+        <button class="btn" id="u-gfl" type="button">GFL 코드 가져오기</button>
+        <button class="btn" id="u-gfm" type="button">GFM 코드 가져오기</button>
+        <button class="btn" id="u-tpl" type="button">골격으로 되돌리기</button>
+      </div>
+      <div id="u-log" class="log" hidden></div>
+      <div class="codebox" id="codebox"><pre class="code" id="code"></pre></div>
+      <textarea class="editor" id="editor" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="사용자 제어 코드" hidden></textarea>
+      <p class="cap" id="code-foot"></p>
+    </div>
+  </section>
+
+  <!-- ─────────── 알고리즘 경로 ─────────── -->
+  <section class="card">
+    <div class="card-h">
+      <div class="eyebrow">Measure → PWM</div>
+      <h2>측정에서 PWM까지, 두 제어의 경로</h2>
+      <p class="small">소스의 단계 표시 <code class="mono">[1]…[11]</code>을 비교했습니다. 코드가 같은 단계는 한 칸으로 합쳤고, 다른 단계만 둘로 나뉩니다. 칸을 누르면 해당 코드로 이동합니다.</p>
+    </div>
+    <div class="path" id="path"></div>
+  </section>
+
+  <!-- ─────────── 스코프 ─────────── -->
+  <section class="card">
+    <div class="card-h">
+      <div class="eyebrow">Scope</div>
+      <h2>파형</h2>
+    </div>
+    <div class="scope-bar">
+      <span class="lab small"><b>함께 보기</b></span>
+      <div class="seg" id="cmp" role="group" aria-label="함께 볼 제어기"></div>
+      <span class="lab small"><b>시간 범위</b></span>
+      <div class="chips" id="views" role="group" aria-label="시간 범위"></div>
+      <span class="cap">그래프를 끌면 그 구간을 확대하고, 두 번 누르면 전체로 돌아갑니다.</span>
+    </div>
+    <div class="legend" id="legend"></div>
+    <div class="box scroll-x"><table class="sum" id="sum"></table></div>
+    <div class="plots" id="plots"></div>
+  </section>
+
+  <footer class="foot">
+    <p>전력회로는 이상 스위치의 2레벨 브리지를 캐리어 반 주기당 32구간으로 나눠 적분합니다. 평형 3상 3선식이고, Δ 커패시터는 Y 등가로 계산합니다. DC 링크는 이상 전압원입니다.</p>
+    <p>제어 게인과 계통 조건은 구조를 보이기 위한 값이며 검증된 제품 설계가 아닙니다. 하드웨어 트립, 단독운전 검출, 병입 동기 시퀀스, 고장 중 GFM 위상 관리는 넣지 않았습니다.</p>
+    <p>사용자 탭은 페이지에 들어 있는 소형 C 컴파일러를 씁니다. 함수 포인터, 구조체 값 전달, union, 비트필드, goto는 지원하지 않습니다.</p>
+  </footer>
+</div>
+
+<script id="sim-data" type="application/json">/*@@DATA@@*/</script>
+<script id="js-minic">/*@@MINIC@@*/</script>
+<script id="js-host">/*@@HOST@@*/</script>
+<script id="js-worker" type="text/plain">/*@@WORKER@@*/</script>
+<script>/*@@APP@@*/</script>

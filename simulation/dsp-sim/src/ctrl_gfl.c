@@ -152,10 +152,9 @@ __interrupt void epwm1_isr(void)
     EPwm2Regs.CMPA = (Uint16)(db * prd + 0.5f);
     EPwm3Regs.CMPA = (Uint16)(dc * prd + 0.5f);
 
-    /* 다음 주기 각도 */
+    /* ── 마무리: 다음 주기 각도(PLL 주파수 적분), 관측 변수 ── */
     theta = wrap_2pi(theta + omega * Ts);
 
-    /* 관측 변수 */
     Mon.theta = theta;      Mon.freq = (w0 + pll.integ) / TWO_PI;   /* PLL 적분항 = 걸러진 주파수 */
     Mon.P = P_f;            Mon.Q = Q_f;
     Mon.vd = vd;            Mon.vq = vq;
